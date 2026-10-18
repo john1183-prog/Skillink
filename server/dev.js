@@ -5,7 +5,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('../web/', import.meta.url)));
+// ROOT=dist serves the built, stamped app (service worker active) instead of web/.
+const root = resolve(process.env.ROOT ? process.cwd() + '/' + process.env.ROOT : fileURLToPath(new URL('../web/', import.meta.url)));
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '127.0.0.1';
 const TYPES = {
@@ -40,6 +41,10 @@ const server = http.createServer(async (req, res) => {
     }
     const info = await stat(file).catch(() => null);
     if (info && info.isFile()) return await send(res, file);
+    if (url.pathname === '/version.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ build: 'dev' })); // dev has no stamped build
+    }
     if (extname(rel)) {
       res.writeHead(404);
       return res.end('Not found'); // a missing asset is a real 404

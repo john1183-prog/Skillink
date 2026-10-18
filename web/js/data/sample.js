@@ -13,7 +13,7 @@ export const practiceSample = {
   questions: [
     {
       text: 'A 12 V source drives a 4 Ω resistor in series with a 2 H inductor. What is the time constant?',
-      mathml: '<math><mi>τ</mi><mo>=</mo><mfrac><mi>L</mi><mi>R</mi></mfrac></math>',
+      mathml: '<math display="block"><mi>τ</mi><mo>=</mo><mfrac><mi>L</mi><mi>R</mi></mfrac></math>',
       options: ['0.5 s', '2 s', '8 s', '24 s'],
       answer: 0,
       why: 'τ = L/R = 2 H ÷ 4 Ω = 0.5 s.',

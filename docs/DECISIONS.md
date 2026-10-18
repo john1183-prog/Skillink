@@ -20,3 +20,19 @@ Locked unless a later entry says otherwise. The earlier TRDs are guidance only.
 
 ## Look
 - Glass for navigation and overlays, paper for content. Cream paper for study screens, white for exams. Ink-blue accent (#1e3a5f). Light mode first, dark mode later.
+
+## Frictionless first
+Making the site frictionless is a standing priority. Every new screen is judged against these.
+- No sign-in wall. Anything that does not earn trust works as a guest, stored on the device. Signing in is only needed for badge exams, cloud sync and a verifiable shareable passport. Local progress attaches to the account on sign-in.
+- Sign-in is one screen: an email field, then a code field with `autocomplete="one-time-code"`, a numeric keypad, paste support, auto-submit on the last digit and a resend timer. Sign-up, sign-in and recovery are the same flow.
+- First value in three taps or fewer. Profile questions are optional and asked just in time, not up front.
+- Instant by default: the shell comes from the cache, local data never shows a spinner, and network data shows a placeholder, not a blank screen.
+- Never lose work: answers and progress autosave on every change, and quizzes resume where the person left off.
+- The install prompt is never shown on the first visit. Update prompts never appear during an exam.
+- Touch targets are at least 44 px, navigation sits at the bottom for one-handed use, and forms use the right input types and autocomplete hints.
+- Anyone with a share link, such as a recruiter, can view and verify a passport without an account.
+- Errors say what to do next, and offline states say what still works.
+
+## Added after the feature audit (see PARITY.md)
+- Opportunities (curated list with apply links) joins Release 1; recruiter-posted opportunities come with the recruiter portal.
+- An optional, online-only AI coach (CV feedback, cover letters, interview practice) joins Release 1, behind a server route with rate limits.
