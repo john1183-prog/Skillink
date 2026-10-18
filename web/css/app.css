@@ -1,0 +1,130 @@
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--desk);
+  color: var(--text);
+  font: 400 16px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+#app { min-height: 100dvh; position: relative; }
+main { display: block; outline: none; padding-bottom: calc(var(--tab-h) + 40px + env(safe-area-inset-bottom, 0px)); }
+body[data-chrome="none"] main { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+body[data-chrome="none"] .tabbar { display: none; }
+h1, h2, h3 { font-family: var(--font-paper); margin: 0; line-height: 1.2; }
+h1:focus { outline: none; }
+p { margin: 0; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink-soft); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.muted { color: var(--text-2); font-size: 13px; }
+
+/* Glass: blur is costly on cheap phones, so it has three off switches
+   (reduced-effects setting, the OS transparency preference, no backdrop-filter support). */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--shadow-glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+}
+html[data-effects="reduced"] .glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--glass-flat);
+  box-shadow: 0 2px 8px rgba(20, 32, 52, 0.15);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-flat); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: var(--glass-flat); }
+}
+
+/* Tab bar */
+.tabbar {
+  position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  height: var(--tab-h); border-radius: var(--r-glass);
+  display: flex; justify-content: space-around; align-items: center; z-index: 20;
+}
+.tabbar a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 68px; min-height: 52px; text-decoration: none; color: var(--text-3); font: 500 11px/1 var(--font-ui);
+}
+.tabbar a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+
+/* Study layout: ink band with a paper sheet over it */
+.band { background: var(--ink); color: var(--on-ink); padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 76px; }
+.band.slim { padding-bottom: 56px; }
+.band-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.band-actions { display: flex; gap: 8px; }
+.brand { font: 400 22px var(--font-paper); }
+.chip {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 255, 255, 0.4); background: rgba(255, 255, 255, 0.16); color: var(--on-ink);
+  font: 500 12px var(--font-ui); text-decoration: none;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+html[data-effects="reduced"] .chip { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, 0.24); }
+.score { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
+.score .ring { width: 88px; height: 88px; flex: none; color: var(--on-ink); }
+.band-title { font-size: 22px; font-weight: 600; }
+.band p { color: var(--on-ink-soft); font-size: 14px; margin-top: 4px; }
+
+.sheet {
+  position: relative; margin: -56px 12px 0; background: var(--paper); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-sheet); padding: 22px 20px 32px; min-height: 60dvh;
+}
+.sheet h1, .sheet h2 { font-size: 26px; font-weight: 600; }
+.rows { margin-top: 12px; }
+.row {
+  display: flex; align-items: center; gap: 12px; padding: 14px 0; min-height: var(--tap);
+  border-bottom: 1px solid var(--paper-line); text-decoration: none; color: inherit;
+}
+.row .grow { flex: 1; min-width: 0; }
+.row .name { font-size: 15px; font-weight: 500; }
+.row svg { flex: none; }
+.tag { font-size: 12px; font-weight: 500; white-space: nowrap; }
+.tag.good { color: var(--good); }
+.tag.info { color: var(--ink); }
+.tag.mute { color: var(--text-2); }
+.actions { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 24px;
+  border: 0; border-radius: var(--r-ctl); background: var(--ink); color: #fff; font: 600 15px var(--font-ui);
+  cursor: pointer; text-decoration: none;
+}
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* Exam layout: white paper, glass header and footer */
+.exam { padding: calc(58px + env(safe-area-inset-top, 0px)) 12px 0; }
+.exam .sheet { margin: 0; padding-top: 56px; min-height: 80dvh; }
+.exam-bar, .exam-foot { position: fixed; left: 14px; right: 14px; display: flex; align-items: center; justify-content: space-between; z-index: 20; }
+.exam-bar { top: calc(14px + env(safe-area-inset-top, 0px)); height: 56px; border-radius: 20px; padding: 0 18px; }
+.exam-foot { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); height: 64px; border-radius: var(--r-glass); padding: 0 8px 0 20px; }
+.bar-title { font-size: 13px; font-weight: 600; }
+.bar-sub { font-size: 11px; color: var(--text-3); }
+.bar-end { font-size: 12px; font-weight: 600; color: var(--warn); }
+.meter { margin-top: 6px; width: 96px; height: 4px; border-radius: 2px; background: #c9d0dc; }
+.meter-fill { height: 4px; border-radius: 2px; background: var(--ink); }
+.q { font: 400 21px/1.45 var(--font-paper); margin: 8px 0 4px; }
+math { display: block; margin: 14px 0 18px; font-size: 24px; }
+.opt {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; margin-bottom: 10px;
+  border: 1px solid #d5dae3; border-radius: 12px; background: var(--paper); font-size: 16px; cursor: pointer;
+}
+.opt:has(input:checked) { border: 2px solid var(--ink); background: #eef2f8; }
+.opt input { width: 20px; height: 20px; accent-color: var(--ink); }
+.review .name { font-weight: 500; }
+
+/* Toasts */
+.toasts { position: fixed; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 50; display: grid; gap: 8px; pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 16px; font-size: 14px; }
+.toast-btn { min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; font: 600 13px var(--font-ui); cursor: pointer; }

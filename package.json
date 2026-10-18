@@ -1,0 +1,14 @@
+{
+  "name": "skillink",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node server/dev.js",
+    "check": "node scripts/check.js",
+    "test": "node --test",
+    "build": "node scripts/stamp.js",
+    "budget": "node scripts/budget.js"
+  }
+}

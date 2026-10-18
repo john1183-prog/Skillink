@@ -1,0 +1,45 @@
+/* Design tokens. Paper is cream for study screens and white for exams (body[data-paper]).
+   Glass is only for navigation and overlays; see .glass in app.css. */
+:root {
+  --ink: #1e3a5f;
+  --ink-soft: #2b4c7e;
+  --on-ink: #f6f1e4;
+  --on-ink-soft: #c9d3e3;
+
+  --paper: #f6f1e4;
+  --paper-line: #e0d7bf;
+  --desk: #d9d3c4;
+
+  --text: #1b2230;
+  --text-2: #5b6475;
+  --text-3: #3c4658;
+
+  --good: #2f6b4f;
+  --warn: #8a5a0b;
+  --bad: #9b2c2c;
+
+  --glass-bg: rgba(255, 250, 240, 0.55);
+  --glass-flat: rgba(250, 246, 236, 0.96);
+  --glass-edge: rgba(255, 255, 255, 0.8);
+  --glass-blur: 18px;
+  --shadow-sheet: 0 10px 30px rgba(20, 32, 52, 0.25);
+  --shadow-glass: 0 8px 24px rgba(20, 32, 52, 0.2);
+
+  --r-sheet: 20px;
+  --r-glass: 24px;
+  --r-ctl: 14px;
+  --r-pill: 999px;
+  --tab-h: 64px;
+  --tap: 48px;
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-paper: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+body[data-paper="white"] {
+  --paper: #ffffff;
+  --paper-line: #e3e7ee;
+  --desk: #e3e7ee;
+  --glass-bg: rgba(255, 255, 255, 0.6);
+  --glass-flat: rgba(255, 255, 255, 0.96);
+}
