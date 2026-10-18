@@ -15,6 +15,7 @@ node --test               # unit tests
 node scripts/check.js     # syntax check of every .js file
 node scripts/stamp.js     # build dist/ (stamps the service worker)
 node scripts/budget.js    # size budget check
+ROOT=dist node server/dev.js   # serve the built app with the service worker active
 ```
 
 Node 20 or newer. There are no dependencies to install.
@@ -31,7 +32,7 @@ Node 20 or newer. There are no dependencies to install.
 ## Rules we hold ourselves to
 
 - No framework, no bundler, no dependency without a written reason in `docs/DECISIONS.md`.
-- Size budget (gzipped): JavaScript 60 KB, CSS 20 KB, everything 150 KB. `node scripts/budget.js` enforces it, and the CI workflow in `docs/ci.yml` runs it (move it to `.github/workflows/ci.yml` to switch CI on).
+- Size budget (gzipped): JavaScript 60 KB, CSS 20 KB, everything 150 KB. CI runs the check, the tests, the build and `node scripts/budget.js` on every push.
 - The server is the authority for anything that earns trust. The device never holds answer keys
   for badge exams and never reports a score.
 - Glass is for navigation and overlays; paper is for content (cream for study, white for exams).
