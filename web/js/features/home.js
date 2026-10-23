@@ -5,9 +5,11 @@ import { band } from '../ui/band.js';
 import { ring } from '../ui/ring.js';
 
 export default async function home() {
-  const status = h('span', { class: 'chip' });
+  const status = h('span', { class: 'chip' }, 'Offline');
+  const signin = h('a', { class: 'chip', href: '/signin' }, 'Sign in');
   const paintStatus = (s) => {
-    status.textContent = s.online ? 'Online' : 'Offline';
+    status.hidden = s.online; // only say something when it matters
+    signin.hidden = Boolean(s.user);
   };
   paintStatus(store.get());
 
@@ -20,7 +22,7 @@ export default async function home() {
   const offs = [store.subscribe(paintStatus), store.subscribe(paintInstall)];
 
   const el = h('div', null,
-    band({ actions: [status, h('a', { class: 'chip', href: '/settings' }, 'Settings')] },
+    band({ actions: [status, signin, h('a', { class: 'chip', href: '/settings' }, 'Settings')] },
       h('div', { class: 'score' },
         ring(null),
         h('div', null,

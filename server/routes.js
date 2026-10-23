@@ -1,0 +1,263 @@
+import {
+  CODE_TTL_MS, RESEND_AFTER_MS, SESSION_TTL_MS, checkCode, cooldownLeft, createSession, deleteSession, deleteUser, dropCode,
+  findOrCreateUser, getSession, hashPassword, issueCode, listSessions, needsRehash, normalizeEmail, passwordProblem,
+  revokeSession, rowToUser, verifyPassword,
+} from './lib/auth.js';
+import { HttpError, clientIp, cookieHeader, parseCookies, readJson, sameSiteWrite, sendJson } from './lib/http.js';
+
+export const COOKIE = 'skillink_sid';
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const LEVELS = ['', '100L', '200L', '300L', '400L', '500L', 'Graduate', 'Other'];
+const SYNC_TYPES = {
+  practice_result: (p) => typeof p.examId === 'string' && p.examId.length <= 64
+    && Number.isInteger(p.score) && p.score >= 0 && p.score <= 1000
+    && Number.isInteger(p.total) && p.total >= 1 && p.total <= 1000,
+};
+
+const publicUser = (u) => ({ id: u.id, email: u.email, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword) });
+const PASSWORD_MESSAGES = {
+  too_short: 'Use at least 8 characters.',
+  too_long: 'That password is too long. Use 128 characters or fewer.',
+  too_common: 'That password is too easy to guess. Try something longer or less common.',
+  same_as_email: "Your password can't be your email.",
+};
+const FRESH_CODE_MS = 15 * 60 * 1000;
+const compile = (path) => {
+  const keys = [];
+  const src = path.replace(/:([A-Za-z]+)/g, (_, k) => { keys.push(k); return '([^/]+)'; });
+  return { re: new RegExp('^' + src + '$'), keys };
+};
+
+export function createApi({ ctx, config, mailer, limiter }) {
+  const secure = config.secureCookies;
+  const sessionCookie = (token) => cookieHeader(COOKIE, token, { maxAge: SESSION_TTL_MS / 1000, secure });
+  const clearCookie = () => cookieHeader(COOKIE, '', { maxAge: 0, secure });
+  const need = (c) => {
+    if (!c.session) throw new HttpError(401, 'unauthorized', 'Sign in first.');
+    return c.session;
+  };
+
+  const handlers = {
+    health: ({ res }) => sendJson(res, 200, { ok: true }),
+
+    async authRequest({ req, res }) {
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      if (!email) throw new HttpError(400, 'invalid_email', 'That email does not look right.');
+      const ip = clientIp(req, config);
+      if (!limiter.allow(`req:ip:${ip}`, config.limits.ipRequestsPerHour, HOUR)) {
+        throw new HttpError(429, 'rate_limited', 'Too many requests. Try again later.');
+      }
+      // A double tap hits the cooldown first, so it never uses up the hourly allowance.
+      const wait = cooldownLeft(ctx, email);
+      if (wait) throw new HttpError(429, 'cooldown', `Wait ${wait} seconds before asking again.`, { retryAfter: wait });
+      if (!limiter.allow(`req:email:${email}`, 5, HOUR)) {
+        throw new HttpError(429, 'rate_limited', 'Too many codes requested for this email. Try again in an hour.');
+      }
+      const issued = issueCode(ctx, email);
+      try {
+        await mailer.send({
+          to: email,
+          subject: `Your Skillink code: ${issued.code}`,
+          text: `Your Skillink sign-in code is ${issued.code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.`,
+        });
+      } catch (err) {
+        dropCode(ctx, email);
+        console.error('mail failed:', err.message);
+        throw new HttpError(502, 'mail_failed', 'We could not send the email. Try again in a moment.');
+      }
+      // The same answer whether or not the address already has an account.
+      sendJson(res, 200, { ok: true, expiresInSeconds: CODE_TTL_MS / 1000, resendInSeconds: RESEND_AFTER_MS / 1000 });
+    },
+
+    async authVerify({ req, res }) {
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!email || !/^\d{6}$/.test(code)) throw new HttpError(400, 'invalid_code', 'Enter the 6-digit code.');
+      if (!limiter.allow(`verify:ip:${clientIp(req, config)}`, config.limits.ipVerifyPer10Min, 10 * MIN)) {
+        throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a few minutes.');
+      }
+      const result = checkCode(ctx, email, code);
+      if (!result.ok) {
+        if (result.reason === 'invalid') {
+          throw new HttpError(400, 'invalid_code', 'That code is not right.', { attemptsLeft: result.attemptsLeft });
+        }
+        throw new HttpError(410, 'expired', 'That code has expired. Ask for a new one.');
+      }
+      const { user, isNew } = findOrCreateUser(ctx, email);
+      const { token } = createSession(ctx, user.id, req.headers['user-agent']);
+      sendJson(res, 200, { ok: true, isNew, user: publicUser(rowToUser(user)) }, { 'Set-Cookie': sessionCookie(token) });
+    },
+
+    async login({ req, res }) {
+      const body = await readJson(req);
+      const email = normalizeEmail(body.email);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const emailKey = `login:email:${email}`;
+      const ipKey = `login:ip:${clientIp(req, config)}`;
+      // Only failures count, so signing in normally never uses up the allowance.
+      if (!limiter.check(ipKey, config.limits.ipLoginFailuresPer15Min) || (email && !limiter.check(emailKey, 10))) {
+        throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes, or sign in with an emailed code.');
+      }
+      const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
+      const usable = password.length > 0 && password.length <= 128;
+      const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row);
+      if (!ok) {
+        limiter.record(ipKey, 15 * MIN);
+        if (email) limiter.record(emailKey, 15 * MIN);
+        throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
+      }
+      limiter.reset(emailKey);
+      if (needsRehash(row.password_hash, ctx.scrypt)) {
+        ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password, ctx.scrypt), row.id);
+      }
+      ctx.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(ctx.now(), row.id);
+      const { token } = createSession(ctx, row.id, req.headers['user-agent'], 'password');
+      sendJson(res, 200, { ok: true, isNew: false, user: publicUser(rowToUser(row)) }, { 'Set-Cookie': sessionCookie(token) });
+    },
+
+    // Sets or changes the password. Allowed without the current one only for a first password, or
+    // right after proving the email with a code (which is how "forgot password" works).
+    async setPassword(c) {
+      const { user, sessionId, via, createdAt } = need(c);
+      const body = await readJson(c.req);
+      const problem = passwordProblem(body.password, user.email);
+      if (problem) throw new HttpError(400, 'weak_password', PASSWORD_MESSAGES[problem], { reason: problem });
+      const row = ctx.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id);
+      const hadPassword = Boolean(row && row.password_hash);
+      const freshCode = via === 'code' && ctx.now() - createdAt < FRESH_CODE_MS;
+      if (hadPassword && !freshCode) {
+        const key = `pwchange:${user.id}`;
+        if (!limiter.check(key, 10)) throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
+        const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+        if (!current || current.length > 128 || !(await verifyPassword(row.password_hash, current, ctx.scrypt))) {
+          limiter.record(key, 15 * MIN);
+          throw new HttpError(403, 'wrong_current_password', 'Your current password is not right.');
+        }
+        limiter.reset(key);
+      }
+      ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(body.password, ctx.scrypt), user.id);
+      // Changing a password signs every other device out.
+      if (hadPassword) ctx.db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(user.id, sessionId);
+      sendJson(c.res, 200, { ok: true, user: publicUser({ ...user, hasPassword: true }) });
+    },
+
+    logout({ res, session }) {
+      if (session) deleteSession(ctx, session.sessionId);
+      sendJson(res, 200, { ok: true }, { 'Set-Cookie': clearCookie() });
+    },
+
+    // A guest is a normal answer, not an error, so the app can check quietly on every start.
+    me: (c) => sendJson(c.res, 200, { user: c.session ? publicUser(c.session.user) : null }),
+
+    async patchMe(c) {
+      const { user } = need(c);
+      const body = await readJson(c.req);
+      const input = body.profile;
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'bad_profile', 'Send a profile object.');
+      const next = { ...user.profile };
+      for (const key of ['name', 'institution']) {
+        if (key in input) {
+          if (typeof input[key] !== 'string' || input[key].trim().length > 100) throw new HttpError(400, 'bad_profile', `${key} is too long.`);
+          next[key] = input[key].trim();
+        }
+      }
+      if ('level' in input) {
+        if (!LEVELS.includes(input.level)) throw new HttpError(400, 'bad_profile', 'Unknown level.');
+        next.level = input.level;
+      }
+      ctx.db.prepare('UPDATE users SET profile = ? WHERE id = ?').run(JSON.stringify(next), user.id);
+      sendJson(c.res, 200, { user: publicUser({ ...user, profile: next }) });
+    },
+
+    deleteMe(c) {
+      deleteUser(ctx, need(c).user.id);
+      sendJson(c.res, 200, { ok: true }, { 'Set-Cookie': clearCookie() });
+    },
+
+    sessions(c) {
+      const { user, sessionId } = need(c);
+      sendJson(c.res, 200, { sessions: listSessions(ctx, user.id, sessionId) });
+    },
+
+    revoke(c) {
+      const { user, sessionId } = need(c);
+      if (!revokeSession(ctx, user.id, c.params.id)) throw new HttpError(404, 'not_found', 'No such session.');
+      sendJson(c.res, 200, { ok: true }, c.params.id === sessionId ? { 'Set-Cookie': clearCookie() } : {});
+    },
+
+    // Uploads things done on a device (for example practice results). Retrying is safe: ids are unique.
+    async sync(c) {
+      const { user } = need(c);
+      const body = await readJson(c.req, 400_000);
+      if (!Array.isArray(body.items) || body.items.length > 100) throw new HttpError(400, 'bad_items', 'Send up to 100 items.');
+      const accepted = [];
+      const rejected = [];
+      const insert = ctx.db.prepare(
+        'INSERT OR IGNORE INTO sync_items (user_id, id, type, payload, client_at, received_at) VALUES (?, ?, ?, ?, ?, ?)',
+      );
+      const t = ctx.now();
+      ctx.db.exec('BEGIN');
+      try {
+        for (const item of body.items) {
+          const valid = item && typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 64
+            && SYNC_TYPES[item.type] && item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+            && SYNC_TYPES[item.type](item.payload) && Number.isFinite(item.at);
+          if (!valid) {
+            if (item && typeof item.id === 'string') rejected.push(item.id);
+            continue;
+          }
+          insert.run(user.id, item.id, item.type, JSON.stringify(item.payload), Math.trunc(item.at), t);
+          accepted.push(item.id);
+        }
+        ctx.db.exec('COMMIT');
+      } catch (err) {
+        ctx.db.exec('ROLLBACK');
+        throw err;
+      }
+      sendJson(c.res, 200, { accepted, rejected });
+    },
+
+    inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
+  };
+
+  const table = [
+    ['GET', '/api/health', handlers.health],
+    ['POST', '/api/v1/auth/request', handlers.authRequest],
+    ['POST', '/api/v1/auth/verify', handlers.authVerify],
+    ['POST', '/api/v1/auth/login', handlers.login],
+    ['POST', '/api/v1/auth/logout', handlers.logout],
+    ['GET', '/api/v1/me', handlers.me],
+    ['PATCH', '/api/v1/me', handlers.patchMe],
+    ['POST', '/api/v1/me/password', handlers.setPassword],
+    ['DELETE', '/api/v1/me', handlers.deleteMe],
+    ['GET', '/api/v1/sessions', handlers.sessions],
+    ['DELETE', '/api/v1/sessions/:id', handlers.revoke],
+    ['POST', '/api/v1/sync', handlers.sync],
+  ].map(([method, path, handler]) => ({ method, handler, ...compile(path) }));
+  if (config.devInbox && !config.production) table.push({ method: 'GET', handler: handlers.inbox, ...compile('/api/dev/inbox') });
+
+  return async function handle(req, res, url) {
+    const path = url.pathname;
+    const candidates = table.filter((r) => r.re.test(path));
+    const route = candidates.find((r) => r.method === req.method);
+    if (!candidates.length) return sendJson(res, 404, { error: { code: 'not_found', message: 'No such endpoint.' } });
+    if (!route) return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'Wrong method.' } });
+    try {
+      if (req.method !== 'GET' && !sameSiteWrite(req)) throw new HttpError(403, 'cross_site', 'Cross-site request blocked.');
+      const m = route.re.exec(path);
+      const params = {};
+      route.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      const session = getSession(ctx, parseCookies(req.headers.cookie)[COOKIE]);
+      await route.handler({ req, res, url, params, session });
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return sendJson(res, err.status, { error: { code: err.code, message: err.message, ...err.extra } });
+      }
+      console.error(err);
+      sendJson(res, 500, { error: { code: 'server_error', message: 'Something went wrong.' } });
+    }
+  };
+}

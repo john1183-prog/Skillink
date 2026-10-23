@@ -1,0 +1,126 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
+import { openDb } from './lib/db.js';
+import { createLimiter } from './lib/rate.js';
+import { createMailer } from './lib/mail.js';
+import { createApi } from './routes.js';
+import { SCRYPT } from './lib/auth.js';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.txt': 'text/plain; charset=utf-8',
+};
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.txt']);
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+};
+
+// In development the signing secret lives in .data/dev-secret so codes survive a restart.
+function devSecret(config) {
+  const file = join(config.dataDir, 'dev-secret');
+  try {
+    return readFileSync(file, 'utf8').trim();
+  } catch {
+    mkdirSync(config.dataDir, { recursive: true });
+    const secret = randomBytes(32).toString('hex');
+    writeFileSync(file, secret, { mode: 0o600 });
+    return secret;
+  }
+}
+
+export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT } = {}) {
+  const db = openDb(dbFile ?? join(config.dataDir, 'skillink.db'));
+  const mailer = createMailer(config);
+  const limiter = createLimiter(now);
+  const ctx = { db, secret: config.secret || devSecret(config), now, scrypt };
+  const api = createApi({ ctx, config, mailer, limiter });
+  const squeezed = new Map();
+
+  async function sendFile(req, res, file, info) {
+    const ext = extname(file);
+    const etag = `W/"${info.size}-${Math.floor(info.mtimeMs)}"`;
+    const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag, ...SECURITY_HEADERS };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    let body = await readFile(file);
+    if (COMPRESSIBLE.has(ext)) {
+      const accept = String(req.headers['accept-encoding'] || '');
+      const encoding = /\bbr\b/.test(accept) ? 'br' : /\bgzip\b/.test(accept) ? 'gzip' : null;
+      headers.Vary = 'Accept-Encoding';
+      if (encoding) {
+        const key = `${file}|${encoding}|${etag}`;
+        if (!squeezed.has(key)) squeezed.set(key, encoding === 'br' ? brotliCompressSync(body) : gzipSync(body));
+        body = squeezed.get(key);
+        headers['Content-Encoding'] = encoding;
+      }
+    }
+    headers['Content-Length'] = body.length;
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : body);
+  }
+
+  async function serveStatic(req, res, url) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { Allow: 'GET, HEAD' });
+      return res.end();
+    }
+    let rel;
+    try {
+      rel = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '');
+    } catch {
+      res.writeHead(400);
+      return res.end('Bad request');
+    }
+    const root = config.webRoot;
+    const file = resolve(join(root, rel || 'index.html'));
+    if (file !== root && !file.startsWith(root + sep)) {
+      res.writeHead(403);
+      return res.end('Forbidden');
+    }
+    let info = await stat(file).catch(() => null);
+    if (info && info.isFile()) return sendFile(req, res, file, info);
+    if (url.pathname === '/version.json') {
+      res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-cache' });
+      return res.end(JSON.stringify({ build: 'dev' })); // only unbuilt runs lack a stamped version.json
+    }
+    if (extname(rel)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found'); // a missing asset is a real 404
+    }
+    const shell = join(root, 'index.html'); // an app route: serve the shell and let the router take over
+    info = await stat(shell).catch(() => null);
+    if (!info) {
+      res.writeHead(404);
+      return res.end('Not found');
+    }
+    return sendFile(req, res, shell, info);
+  }
+
+  async function handler(req, res) {
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+      return await serveStatic(req, res, url);
+    } catch (err) {
+      console.error(err);
+      if (!res.headersSent) res.writeHead(500);
+      res.end('Server error');
+    }
+  }
+
+  return { handler, db, mailer, close: () => db.close() };
+}

@@ -108,8 +108,12 @@ function mount(view, url, scrollTop) {
   document.body.dataset.paper = view.paper || 'cream';
   document.body.dataset.chrome = view.chrome === false ? 'none' : 'full';
   if (scrollTop) window.scrollTo(0, 0);
+  // A view can name the element that should take focus (for example the email field); otherwise the heading does.
+  const wanted = typeof view.focus === 'function' ? view.focus() : null;
   const heading = outlet.querySelector('h1');
-  if (heading) {
+  if (wanted) {
+    wanted.focus({ preventScroll: true });
+  } else if (heading) {
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
   } else {

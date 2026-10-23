@@ -58,5 +58,7 @@ export const put = (store, value, key) =>
     (m) => void m.set(KEYPATH[store] ? value[KEYPATH[store]] : key, value),
   );
 
+export const clear = (store) => run(store, 'readwrite', (s) => s.clear(), (m) => void m.clear());
+
 export const kvGet = (key) => get('kv', key);
 export const kvSet = (key, value) => put('kv', value, key);

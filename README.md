@@ -10,20 +10,34 @@ easily for phones. The Next.js competition demo is kept at the `demo-v1` tag.
 ## Run it
 
 ```bash
-node server/dev.js        # http://127.0.0.1:8080  (HOST=0.0.0.0 to test from another device)
+node server/main.js       # http://127.0.0.1:8080  (HOST=0.0.0.0 to test from another device)
 node --test               # unit tests
 node scripts/check.js     # syntax check of every .js file
 node scripts/stamp.js     # build dist/ (stamps the service worker)
 node scripts/budget.js    # size budget check
-ROOT=dist node server/dev.js   # serve the built app with the service worker active
+ROOT=dist node server/main.js   # serve the built app with the service worker active
 ```
 
-Node 20 or newer. There are no dependencies to install.
+Node 22.13 or newer. There are no dependencies to install.
+
+In development, sign-in codes are printed in the terminal that runs the server, and data lives in `.data/`
+(ignored by git). Settings come from environment variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `PORT`, `HOST` | Where to listen (default 127.0.0.1:8080) |
+| `ROOT` | Folder to serve: `web` (default) or `dist` |
+| `DATA_DIR` | Where the database lives (default `.data`) |
+| `NODE_ENV=production` | Refuses to start without the settings below |
+| `SERVER_SECRET` | 32+ random characters; signs sign-in codes (required in production) |
+| `RESEND_API_KEY`, `MAIL_FROM` | Real email delivery, e.g. `Skillink <login@your-domain>` (required in production) |
+| `SECURE_COOKIES`, `TRUST_PROXY` | `1` behind HTTPS and a proxy; cookies are secure by default in production |
+| `IP_REQUESTS_PER_HOUR`, `IP_VERIFY_PER_10_MIN`, `IP_LOGIN_FAILURES_PER_15_MIN` | Per-IP limits (defaults are generous for shared networks) |
 
 ## Layout
 
 - `web/` the app: `index.html`, `sw.js`, `css/`, `js/` (`core`, `ui`, `features`, `data`), `icons/`
-- `server/` Node server (today a static dev server; accounts, exams and signing come next)
+- `server/` Node server: serves the app and the API (accounts, sessions, sync), SQLite storage, migrations in `server/migrations/`
 - `shared/` pure modules used by both sides (scoring, grading), added as needed
 - `content/` source content for careers, skills and questions, added with the content packs
 - `scripts/` stamp (build), budget, check

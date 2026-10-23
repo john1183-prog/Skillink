@@ -1,5 +1,6 @@
 import { h, fromHTML } from '../core/dom.js';
 import { kvGet, kvSet, del } from '../core/db.js';
+import { queue } from '../core/sync.js';
 import { practiceSample } from '../data/sample.js';
 
 // Offline practice runner. Answers live on the device and are graded here, which is fine
@@ -74,6 +75,7 @@ export default async function practice({ params }) {
     } catch {
       /* the result is still shown */
     }
+    queue('practice_result', { examId: exam.id, score, total: qs.length });
     del('kv', progressKey).catch(() => {});
     const heading = h('h1', null, `You scored ${score} of ${qs.length}`);
     sheet.replaceChildren(
