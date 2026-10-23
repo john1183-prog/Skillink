@@ -1,0 +1,234 @@
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const scrypt = promisify(scryptCallback);
+
+export const CODE_TTL_MS = 10 * 60 * 1000;
+export const RESEND_AFTER_MS = 30 * 1000;
+export const MAX_CODE_ATTEMPTS = 5;
+export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+
+// Password hashing: scrypt (built into Node, so no dependency), a random salt per password, and a
+// self-describing stored form `scrypt$N$r$p$salt$hash` so the cost can be raised later and old
+// hashes upgraded the next time their owner signs in. N=32768, r=8, p=3 is an OWASP-listed setting
+// that needs about 32 MiB per hash, which a small server can afford.
+export const SCRYPT = { N: 32768, r: 8, p: 3 };
+const KEY_BYTES = 32;
+const MAX_PARALLEL_HASHES = 2;
+let activeHashes = 0;
+const hashQueue = [];
+
+// Limits how many hashes run at once so a burst of sign-ins cannot exhaust memory.
+async function hashSlot(work) {
+  if (activeHashes >= MAX_PARALLEL_HASHES) await new Promise((resolve) => hashQueue.push(resolve)); // the finisher hands its slot over
+  else activeHashes += 1;
+  try {
+    return await work();
+  } finally {
+    const next = hashQueue.shift();
+    if (next) next();
+    else activeHashes -= 1;
+  }
+}
+
+const prepare = (password) => password.normalize('NFKC');
+const memoryFor = ({ N, r }) => 128 * N * r * 2 + 1024 * 1024;
+const derive = (password, salt, length, { N, r, p }) =>
+  hashSlot(() => scrypt(prepare(password), salt, length, { N, r, p, maxmem: memoryFor({ N, r }) }));
+
+export async function hashPassword(password, params = SCRYPT) {
+  const salt = randomBytes(16);
+  const key = await derive(password, salt, KEY_BYTES, params);
+  return ['scrypt', params.N, params.r, params.p, salt.toString('base64'), key.toString('base64')].join('$');
+}
+
+function parseHash(stored) {
+  const parts = typeof stored === 'string' ? stored.split('$') : [];
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return null;
+  const [N, r, p] = parts.slice(1, 4).map(Number);
+  if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
+  return { N, r, p, salt: Buffer.from(parts[4], 'base64'), key: Buffer.from(parts[5], 'base64') };
+}
+
+// With no stored hash (unknown email, or an account without a password) it still does the full
+// amount of work, so response time does not reveal which addresses have accounts.
+export async function verifyPassword(stored, password, params = SCRYPT) {
+  const parsed = parseHash(stored);
+  const target = parsed || { ...params, salt: Buffer.alloc(16), key: Buffer.alloc(KEY_BYTES) };
+  const key = await derive(password, target.salt, target.key.length, target);
+  return Boolean(parsed) && key.length === target.key.length && timingSafeEqual(key, target.key);
+}
+
+export function needsRehash(stored, params = SCRYPT) {
+  const parsed = parseHash(stored);
+  return !parsed || parsed.N !== params.N || parsed.r !== params.r || parsed.p !== params.p;
+}
+
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', 'password12', 'password123', 'passw0rd', 'p@ssw0rd', '12345678', '123456789', '1234567890',
+  '11111111', '00000000', 'qwerty123', 'qwertyui', 'qwertyuiop', '1q2w3e4r', '1q2w3e4r5t', 'iloveyou', 'iloveyou1',
+  'admin123', 'administrator', 'welcome1', 'welcome123', 'letmein123', 'abc12345', 'abcd1234', 'monkey123', 'dragon123',
+  'football1', 'sunshine1', 'princess1', 'superman1', 'nigeria1', 'nigeria123', 'lagos1234', 'skillink1', 'skillink123',
+  'changeme', 'trustno1', 'whatever1', 'test1234', 'asdfghjkl', 'zxcvbnm123', 'master123', 'login1234', 'access123',
+]);
+
+// Length matters more than rules, so this only checks length and the most obvious bad choices.
+// Returns a reason code, or null when the password is acceptable.
+export function passwordProblem(password, email = '') {
+  if (typeof password !== 'string') return 'too_short';
+  const p = prepare(password);
+  if ([...p].length < 8) return 'too_short';
+  if (p.length > 128) return 'too_long';
+  const lower = p.toLowerCase();
+  const local = email.split('@')[0];
+  if (lower === email || (local.length >= 4 && lower === local)) return 'same_as_email';
+  if (COMMON_PASSWORDS.has(lower) || /^(.)\1+$/.test(p) || /^(0123456789|1234567890|87654321|987654321)$/.test(p)) return 'too_common';
+  return null;
+}
+
+export function normalizeEmail(raw) {
+  if (typeof raw !== 'string') return null;
+  const email = raw.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  return email;
+}
+
+const hmac = (secret, email, code) => createHmac('sha256', secret).update(`${email}\n${code}`).digest('hex');
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+// Seconds until another code may be requested for this email (0 when allowed now).
+export function cooldownLeft({ db, now }, email) {
+  const row = db.prepare('SELECT sent_at FROM login_codes WHERE email = ?').get(email);
+  if (!row) return 0;
+  const left = RESEND_AFTER_MS - (now() - row.sent_at);
+  return left > 0 ? Math.ceil(left / 1000) : 0;
+}
+
+// Creates (or replaces) the live code for an email. Returns the code, or the seconds to wait.
+export function issueCode({ db, secret, now }, email) {
+  const t = now();
+  const existing = db.prepare('SELECT sent_at FROM login_codes WHERE email = ?').get(email);
+  if (existing && t - existing.sent_at < RESEND_AFTER_MS) {
+    return { wait: Math.ceil((RESEND_AFTER_MS - (t - existing.sent_at)) / 1000) };
+  }
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  db.prepare(
+    `INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?)
+     ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at`,
+  ).run(email, hmac(secret, email, code), t + CODE_TTL_MS, t);
+  return { code };
+}
+
+export function dropCode({ db }, email) {
+  db.prepare('DELETE FROM login_codes WHERE email = ?').run(email);
+}
+
+// Returns { ok: true } or { ok: false, reason: 'invalid' | 'expired' | 'none', attemptsLeft? }.
+export function checkCode({ db, secret, now }, email, code) {
+  const row = db.prepare('SELECT * FROM login_codes WHERE email = ?').get(email);
+  if (!row) return { ok: false, reason: 'none' };
+  if (now() > row.expires_at) {
+    dropCode({ db }, email);
+    return { ok: false, reason: 'expired' };
+  }
+  const given = Buffer.from(hmac(secret, email, code));
+  const wanted = Buffer.from(row.code_hash);
+  if (given.length === wanted.length && timingSafeEqual(given, wanted)) {
+    dropCode({ db }, email);
+    return { ok: true };
+  }
+  const attempts = row.attempts + 1;
+  if (attempts >= MAX_CODE_ATTEMPTS) {
+    dropCode({ db }, email);
+    return { ok: false, reason: 'invalid', attemptsLeft: 0 };
+  }
+  db.prepare('UPDATE login_codes SET attempts = ? WHERE email = ?').run(attempts, email);
+  return { ok: false, reason: 'invalid', attemptsLeft: MAX_CODE_ATTEMPTS - attempts };
+}
+
+export function findOrCreateUser({ db, now }, email) {
+  const found = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (found) return { user: found, isNew: false };
+  const t = now();
+  const user = { id: randomUUID(), email, profile: '{}', created_at: t, last_seen_at: t };
+  db.prepare('INSERT INTO users (id, email, profile, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)').run(
+    user.id, email, user.profile, t, t,
+  );
+  return { user, isNew: true };
+}
+
+export function createSession({ db, now }, userId, userAgent, via = 'code') {
+  const token = randomBytes(32).toString('base64url');
+  const t = now();
+  db.prepare(
+    'INSERT INTO sessions (id, user_id, created_at, last_seen_at, expires_at, user_agent, via) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(sha256(token), userId, t, t, t + SESSION_TTL_MS, String(userAgent || '').slice(0, 200), via);
+  return { token, expiresAt: t + SESSION_TTL_MS };
+}
+
+// Looks up the session behind a cookie token. Active sessions are renewed at most once a day.
+export function getSession({ db, now }, token) {
+  if (!token) return null;
+  const id = sha256(token);
+  const row = db.prepare(
+    `SELECT s.id AS session_id, s.expires_at, s.last_seen_at AS session_seen, s.created_at AS session_created, s.via, u.*
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
+  ).get(id);
+  if (!row) return null;
+  const t = now();
+  if (t > row.expires_at) {
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+    return null;
+  }
+  if (t - row.session_seen > DAY) {
+    db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(t, t + SESSION_TTL_MS, id);
+    db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(t, row.id);
+  }
+  return {
+    sessionId: id,
+    via: row.via,
+    createdAt: row.session_created,
+    user: rowToUser(row),
+  };
+}
+
+export function rowToUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    profile: JSON.parse(row.profile || '{}'),
+    createdAt: row.created_at,
+    hasPassword: Boolean(row.password_hash),
+  };
+}
+
+export function deleteSession({ db }, sessionId) {
+  db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+}
+
+export function listSessions({ db }, userId, currentId) {
+  return db.prepare('SELECT * FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC').all(userId).map((s) => ({
+    id: s.id,
+    label: deviceLabel(s.user_agent),
+    createdAt: s.created_at,
+    lastSeenAt: s.last_seen_at,
+    current: s.id === currentId,
+  }));
+}
+
+export function revokeSession({ db }, userId, id) {
+  return db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(id, userId).changes > 0;
+}
+
+export function deleteUser({ db }, userId) {
+  db.prepare('DELETE FROM users WHERE id = ?').run(userId); // sessions and sync items cascade
+}
+
+export function deviceLabel(ua = '') {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'device';
+  return `${browser} on ${os}`;
+}

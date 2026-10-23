@@ -1,0 +1,146 @@
+import { api } from './api.js';
+import { clear, del, kvGet, kvSet } from './db.js';
+import { flush } from './sync.js';
+import { store } from './state.js';
+
+const hasProfile = (p) => Boolean(p && (p.name || p.institution || p.level));
+
+async function setUser(user) {
+  store.set({ user });
+  try {
+    await kvSet('user', user);
+  } catch {
+    /* the in-memory copy still works */
+  }
+}
+
+async function remember(user) {
+  await setUser(user);
+  await reconcileProfile(user);
+}
+
+async function forget() {
+  store.set({ user: null });
+  try {
+    await del('kv', 'user');
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+// Details typed as a guest move to the account the first time the account has none.
+// If the account already has details, it wins and the device copy is refreshed.
+async function reconcileProfile(user) {
+  let local = null;
+  try {
+    local = await kvGet('profile');
+  } catch {
+    /* no local copy */
+  }
+  if (hasProfile(local) && !hasProfile(user.profile)) {
+    const res = await api('/api/v1/me', { method: 'PATCH', body: { profile: local } });
+    if (res.ok) await remember(res.data.user);
+  } else if (hasProfile(user.profile)) {
+    try {
+      await kvSet('profile', user.profile);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+// Shows the remembered account at once (so it works offline), then confirms with the server.
+export async function loadUser() {
+  try {
+    const cached = await kvGet('user');
+    if (cached) store.set({ user: cached });
+  } catch {
+    /* start as a guest */
+  }
+  const res = await api('/api/v1/me');
+  if (!res.ok || !res.data) return; // offline or unreachable: keep what we have
+  if (res.data.user) {
+    await remember(res.data.user);
+    flush();
+  } else {
+    await forget(); // the session ended (signed out elsewhere, or expired)
+  }
+}
+
+export async function loginWithPassword(email, password) {
+  const res = await api('/api/v1/auth/login', { method: 'POST', body: { email, password } });
+  if (res.ok) {
+    await remember(res.data.user);
+    flush();
+  }
+  return res;
+}
+
+// Sets or changes the password. Right after an emailed code (or for a first password) the current
+// one is not needed; otherwise the server asks for it.
+export async function changePassword(password, currentPassword) {
+  const res = await api('/api/v1/me/password', { method: 'POST', body: { password, currentPassword } });
+  if (res.ok) await setUser(res.data.user);
+  return res;
+}
+
+export const requestCode = (email) => api('/api/v1/auth/request', { method: 'POST', body: { email } });
+
+export async function verifyCode(email, code) {
+  const res = await api('/api/v1/auth/verify', { method: 'POST', body: { email, code } });
+  if (res.ok) {
+    await remember(res.data.user);
+    flush();
+  }
+  return res;
+}
+
+// Signing out makes this device forget who you are (account, profile, remembered email),
+// so the next person on a shared phone starts clean. Practice progress is not personal data and stays.
+export async function signOut() {
+  await api('/api/v1/auth/logout', { method: 'POST' });
+  await forget();
+  for (const key of ['profile', 'lastEmail']) {
+    try {
+      await del('kv', key);
+    } catch {
+      /* nothing to clear */
+    }
+  }
+}
+
+export async function deleteAccount() {
+  const res = await api('/api/v1/me', { method: 'DELETE' });
+  if (!res.ok) return res;
+  // Everything saved on this device goes too, except the glass-effects preference.
+  try {
+    const effects = await kvGet('effects');
+    await clear('kv');
+    await clear('outbox');
+    if (effects) await kvSet('effects', effects);
+  } catch {
+    /* best effort */
+  }
+  store.set({ user: null });
+  return res;
+}
+
+export async function saveProfile(profile) {
+  try {
+    await kvSet('profile', profile);
+  } catch {
+    /* still try the account */
+  }
+  if (!store.get().user) return { where: 'device' };
+  const res = await api('/api/v1/me', { method: 'PATCH', body: { profile } });
+  if (res.ok) {
+    store.set({ user: res.data.user });
+    try {
+      await kvSet('user', res.data.user);
+    } catch {
+      /* ignore */
+    }
+    return { where: 'account' };
+  }
+  return { where: 'device' };
+}
