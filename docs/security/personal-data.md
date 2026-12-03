@@ -1,0 +1,39 @@
+# Personal data inventory and retention
+
+Decided in chat 1 (3 Dec 2026). Written to support the Nigeria Data Protection Act 2023 principles of purpose limitation, storage limitation and deletion on request. It is an engineering inventory, not legal advice: a Nigerian lawyer reviews it before the pilot (backlog). The retention periods below are proposals that chat 1 logged as decisions; change them in this file and in `docs/DECISIONS.md` together.
+
+Deleting an account (`DELETE /me`) removes every row in the "removed with the account" column in one transaction. Backups age out within 35 days, so a deleted account can exist in a backup for up to 35 days and is never restored without being deleted again.
+
+| Data | Where | Whose | Why we hold it | Seen by | Kept for | At account deletion |
+|---|---|---|---|---|---|---|
+| Email address | `users.email` | everyone | sign in, send codes and invites | the owner; staff only through support tools | while the account exists | removed |
+| Password hash (scrypt) | `users.password_hash` | optional | password sign-in | no one | while the account exists | removed |
+| Name, institution, level | `users.profile` | everyone | show on the passport and in search | owner; recruiters only the name and badges the candidate chose to show | while the account exists | removed |
+| Role | `users.role` | everyone | decide what the account can do | the owner, staff | while the account exists | removed |
+| Sign-in code (hashed) | `login_codes` | anyone who asks | prove the email | no one | 10 minutes; expired rows deleted daily | not tied to an account |
+| Session, device text | `sessions` | signed-in users | stay signed in; show "your devices" | the owner | 90 days, then deleted | removed |
+| Practice results, progress | `sync_items` | candidates | resume across devices | the owner | while the account exists | removed |
+| Attempts, papers, answers, timing | `attempts`, `attempt_items`, `answers` | candidates | grade, contest, detect cheating | the owner (result only); staff in a hold or contest | 24 months after the result is final | removed |
+| Integrity signals | `attempts.signals` | candidates | decide whether to hold a result | staff | with the attempt | removed |
+| Holds and contests, with replies | `holds`, `contests` | candidates | human review | the owner, staff | with the attempt | removed |
+| Badges | `badges` | candidates | the credential | the owner; anyone holding a share link for the badges chosen | until 24 months after expiry | removed |
+| Share links and open times | `share_links`, `link_opens` | candidates | let a person share a passport; show how many opened it (never who) | the owner | until 30 days after the link expires | removed |
+| Whether I can be found, handle, badges shown | `candidate_visibility` | candidates | search by recruiters who were approved | the owner; approved recruiters see only the chosen badges | while the account exists | removed |
+| Employers that viewed me | `employer_views` | candidates | the "Seen by" list | the owner (employer name and date) | 12 months | removed |
+| Employers I blocked | `employer_blocks` | candidates | keep blocks | the owner | while the account exists | removed |
+| Invitations | `invites` | candidates | the invite and its status | the owner; the sending employer sees only that it was sent | 12 months | removed |
+| Employer details, CAC number, decision reason | `employers` | recruiters | check who is hiring | the owner, admins | while the account exists | removed |
+| Shortlist | `shortlist_entries` | recruiters | the recruiter\u2019s list | the owner | while the account exists | removed (also when a candidate is deleted) |
+| Recent checks | recruiter records of checked links | recruiters | the "recent checks" list | the owner | 12 months | removed |
+| Reports | `reports` | the reporter | handle problems | staff | 24 months after the decision | kept, with the reporter removed |
+| Audit log | `audit_log` | staff and subjects, by id only | accountability | admins | 24 months, then deletable | kept: it holds ids, codes and reasons, never names or emails, and `actor_id` has no key back to a person once the account is gone |
+| Event counts | `event_counts` | no one | product counts | admins | 24 months | not personal data |
+| Server logs | process output | no one | find faults | the builder | 14 days, with emails, tokens and codes removed (`server/lib/log.js`) | not tied to an account |
+| Backups | encrypted snapshots, different provider | everyone | recover from loss | the builder | 35 days | ages out |
+| Email provider records | Resend (processor) | everyone we email | deliver codes and invites | the builder, the provider | the provider\u2019s own period (check it, backlog) | request deletion from the provider |
+
+## Never collected
+Phone numbers, home addresses, government ids, photographs, and any marker that follows a person across sites. Share-link opens record a time only. Analytics are counts by day, event and browser family.
+
+## Who may read personal data
+Only the person, the staff role named above for a stated task, and the builder through the database. Every staff write is in the audit log. Reads by staff are logged for holds, contests and employer decisions (planned: chat 10).
