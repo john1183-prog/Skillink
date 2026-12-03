@@ -7,6 +7,7 @@ import { openDb } from './lib/db.js';
 import { createLimiter } from './lib/rate.js';
 import { createMailer } from './lib/mail.js';
 import { createApi } from './routes.js';
+import { logError } from './lib/log.js';
 import { SCRYPT } from './lib/auth.js';
 
 const TYPES = {
@@ -40,9 +41,9 @@ function devSecret(config) {
   }
 }
 
-export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT } = {}) {
+export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mailer: injectedMailer } = {}) {
   const db = openDb(dbFile ?? join(config.dataDir, 'skillink.db'));
-  const mailer = createMailer(config);
+  const mailer = injectedMailer || createMailer(config);
   const limiter = createLimiter(now);
   const ctx = { db, secret: config.secret || devSecret(config), now, scrypt };
   const api = createApi({ ctx, config, mailer, limiter });
@@ -116,7 +117,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT } = 
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       return await serveStatic(req, res, url);
     } catch (err) {
-      console.error(err);
+      logError('http', err);
       if (!res.headersSent) res.writeHead(500);
       res.end('Server error');
     }
