@@ -1,0 +1,125 @@
+// The endpoint contract: the single source for docs/contracts/api.md, docs/security/authz-matrix.md and the
+// authorisation tests. Change an endpoint here first, then run `node scripts/gen-contracts.js`.
+// `built` is true once the route exists in server/routes.js (a test keeps the two in step).
+// `chat` is the chat that builds it, from section 13 of the design lock (v1.5); a re-split can move it.
+
+export const ROLE_COLUMNS = ['guest', 'candidate', 'recruiter', 'approved', 'reviewer', 'admin'];
+export const ROLE_NOTES = {
+  guest: 'no session',
+  candidate: 'student or graduate',
+  recruiter: 'recruiter whose employer is not approved (pending, needs info, not approved, suspended)',
+  approved: 'recruiter whose employer is approved',
+  reviewer: 'staff who review questions and decide reports, holds and contests',
+  admin: 'staff with everything a reviewer has, plus employers, revoking badges, jobs and the audit log',
+};
+const WHO = {
+  public: ROLE_COLUMNS,
+  user: ROLE_COLUMNS.slice(1),
+  candidate: ['candidate'],
+  recruiter: ['recruiter', 'approved'],
+  approved: ['approved'],
+  staff: ['reviewer', 'admin'],
+  admin: ['admin'],
+};
+export const rolesOf = (ep) => WHO[ep.who];
+
+export const OWNERSHIP = {
+  none: 'No record is chosen by the caller.',
+  self: 'Acts only on the caller\u2019s own records. No id from the caller picks the record.',
+  owner: 'An id in the URL. The record must belong to the caller, otherwise the answer is `not_found`, the same as for an id that does not exist.',
+  employer: 'Records belong to the caller\u2019s employer. A handle or id from another employer, or one that no longer resolves, is `not_found`.',
+  staff: 'Not tied to a person\u2019s ownership. Every write is recorded in the audit log with the actor, the action and the reason.',
+  'public-id': 'The id is the key: 16 random bytes, base64url, never listed and never in a search. A dead one gets the same page as one that never existed.',
+};
+
+export const CONVENTIONS = [
+  'JSON in and out (`application/json; charset=utf-8`), responses are `Cache-Control: no-store`. Body caps: 4 KB for sign-in, 64 KB for sync and answers, 1 MB for the staff CSV import, 16 KB for everything else (E16).',
+  'Errors: `{ "error": { "code", "message", ...extra } }`. `code` is stable snake_case; `message` is plain words that say what to do next. The status and code pairs below are the contract.',
+  'Any endpoint may also return: `unauthorized` 401, `forbidden_role` 403, `employer_not_approved` 403 (approved-only endpoints, to a recruiter not yet approved; the message points to the status page), `cross_site` 403, `bad_json` 400, `unsupported_media_type` 415, `too_large` 413, `rate_limited` 429 (with `retryAfter` seconds), `not_found` 404, `server_error` 500.',
+  'A record that is not the caller\u2019s is `not_found`, never `forbidden`, so an answer never confirms that someone else\u2019s id exists.',
+  'Times are Unix milliseconds in UTC. The server clock decides every deadline (E11). The client shows West Africa Time.',
+  'Lists take `limit` (default 20, at most 50) and an opaque `cursor`, and answer `{ items, next }` with `next: null` at the end.',
+  'Anything a phone may retry is safe to repeat: answers upsert by question and sequence number, submit, decline, revoke and shortlist repeat without harm, sync ignores ids it already has, and starting an attempt while one runs returns `attempt_running` with that attempt\u2019s id.',
+  'Writes need a same-site `Origin` or `Sec-Fetch-Site`, and a write that sends neither is refused (E14).',
+  '`User` is `{ id, email, role, profile, createdAt, hasPassword }`. A caller sees only their own email. Nobody else\u2019s address is ever returned by any endpoint.',
+  'Sign-in answers never depend on whether an email already has an account: same body, same status, same timing class.',
+];
+
+const E = (id, method, path, who, own, chat, built, req, res, errors = []) => ({ id, method, path, who, own, chat, built, req, res, errors });
+
+export const ENDPOINTS = [
+  // Platform and sign-in
+  E('health', 'GET', '/api/health', 'public', 'none', 0, true, '', '200 { ok }'),
+  E('auth.request', 'POST', '/api/v1/auth/request', 'public', 'none', 2, true, '{ email, door?: "student" | "recruiter" }', '200 { ok, expiresInSeconds, resendInSeconds }. Same answer for a known and an unknown email.', ['invalid_email 400', 'cooldown 429', 'mail_failed 502']),
+  E('auth.verify', 'POST', '/api/v1/auth/verify', 'public', 'none', 2, true, '{ email, code }', '200 { ok, isNew, user }. Sets the session cookie. A new account takes its role from the door the code was asked at; an existing account keeps its role.', ['invalid_code 400', 'expired 410']),
+  E('auth.login', 'POST', '/api/v1/auth/login', 'public', 'none', 2, true, '{ email, password }', '200 { ok, isNew: false, user }. Sets the session cookie. Staff accounts get the same `invalid_credentials` as a wrong password.', ['invalid_credentials 401', 'too_many_attempts 429']),
+  E('auth.logout', 'POST', '/api/v1/auth/logout', 'public', 'none', 2, true, '', '200 { ok }. Clears the cookie. Works with or without a session.'),
+  E('me.get', 'GET', '/api/v1/me', 'public', 'self', 2, true, '', '200 { user: User | null, employer?: { id, state, reason? } }. A guest is `user: null`, not an error. `employer` appears for recruiters.'),
+  E('me.patch', 'PATCH', '/api/v1/me', 'user', 'self', 2, true, '{ profile: { name?, institution?, level? } }', '200 { user }', ['bad_profile 400']),
+  E('me.password', 'POST', '/api/v1/me/password', 'user', 'self', 2, true, '{ password, currentPassword? }', '200 { ok, user }. Other devices are signed out when a password is changed.', ['weak_password 400', 'wrong_current_password 403', 'too_many_attempts 429']),
+  E('me.delete', 'DELETE', '/api/v1/me', 'user', 'self', 2, true, '', '200 { ok }. Deletes the account and everything of the person (docs/security/personal-data.md).'),
+  E('me.export', 'GET', '/api/v1/me/export', 'user', 'self', 13, false, '', '200 JSON download: every record held about the caller, in the same groups as the personal-data inventory.'),
+  E('sessions.list', 'GET', '/api/v1/sessions', 'user', 'self', 2, true, '', '200 { sessions: [{ id, device, createdAt, lastSeenAt, current }] }'),
+  E('sessions.revoke', 'DELETE', '/api/v1/sessions/:id', 'user', 'owner', 2, true, '', '200 { ok }'),
+  E('sync.push', 'POST', '/api/v1/sync', 'candidate', 'self', 2, true, '{ items: [{ id, type, payload, at }] }, up to 100', '200 { accepted: [id], rejected: [id] }', ['bad_items 400']),
+  E('staff.login', 'POST', '/api/v1/staff/login', 'public', 'none', 10, false, '{ email, password }', '200 { ok, step: "code" }. Emails a code. The answer never says whether the account is staff.', ['invalid_credentials 401', 'too_many_attempts 429', 'mail_failed 502']),
+  E('staff.verify', 'POST', '/api/v1/staff/verify', 'public', 'none', 10, false, '{ email, code }', '200 { ok, user }. Starts a session marked as staff; staff endpoints refuse any other kind of session.', ['invalid_code 400', 'expired 410']),
+  E('events.count', 'POST', '/api/v1/events', 'public', 'none', 13, false, '{ name: one of the E18 names, browser?: family }', '204. Counted by day, name and browser family. No user id, no cookie, no address.', ['bad_event 400']),
+  // Exams
+  E('skills.eligibility', 'GET', '/api/v1/skills/:skillId/eligibility', 'candidate', 'self', 5, false, '', '200 { eligible, reason?: "attempt_running" | "cap_reached" | "bank_exhausted", unlocksAt?, attemptsLeft, attemptId? }', ['unknown_skill 404']),
+  E('attempts.start', 'POST', '/api/v1/attempts', 'candidate', 'self', 5, false, '{ skillId }', '201 { attempt: { id, skillId, state, deadlineAt, graceMs, paper: [{ position, itemId, kind, body }] } }. The paper never holds an answer key.', ['unknown_skill 404', 'not_eligible 409 (with reason and unlocksAt)', 'attempt_running 409 (with attemptId)']),
+  E('attempts.list', 'GET', '/api/v1/attempts', 'candidate', 'self', 5, false, '?skillId', '200 { items: [{ id, skillId, state, score?, passed?, finalAt? }], next }'),
+  E('attempts.get', 'GET', '/api/v1/attempts/:id', 'candidate', 'owner', 5, false, '', '200 { attempt }. While running, includes the saved answers so a phone can resume.'),
+  E('attempts.answers', 'PUT', '/api/v1/attempts/:id/answers', 'candidate', 'owner', 5, false, '{ answers: [{ itemId, response, seq, elapsedMs, at }] }, up to 100', '200 { saved: [itemId], serverNow, deadlineAt }. An older seq never overwrites a newer one.', ['attempt_closed 409 (after the deadline and grace window)', 'bad_answers 400']),
+  E('attempts.submit', 'POST', '/api/v1/attempts/:id/submit', 'candidate', 'owner', 5, false, '', '200 { state, result? }. Repeating it returns the same result.', ['attempt_closed 409']),
+  E('attempts.result', 'GET', '/api/v1/attempts/:id/result', 'candidate', 'owner', 5, false, '', '200 { state, passed?, score?, topicsToReview, nextAttemptAt?, badgeId?, hold?: { state } }. Never the questions.', ['not_graded 409']),
+  E('attempts.contest', 'POST', '/api/v1/attempts/:id/contest', 'candidate', 'owner', 5, false, '{ note }', '201 { contestId, state: "open" }', ['not_final 409', 'contest_window_closed 409 (14 days)', 'already_contested 409']),
+  E('attempts.holdReply', 'POST', '/api/v1/attempts/:id/hold-reply', 'candidate', 'owner', 5, false, '{ note }', '200 { ok }', ['no_open_hold 409']),
+  // Passport and sharing
+  E('passport.get', 'GET', '/api/v1/passport', 'candidate', 'self', 8, false, '', '200 { skills: [{ skillId, state, badge?: { id, status, proofLevel, identityLevel, issuedAt, expiresAt } }], readiness: { verified, total } }'),
+  E('badges.get', 'GET', '/api/v1/badges/:id', 'candidate', 'owner', 8, false, '', '200 { badge, status, jws }'),
+  E('shares.create', 'POST', '/api/v1/shares', 'candidate', 'self', 8, false, '{ badgeIds: [id], expiresInDays: 1 to 90 }', '201 { id, url, expiresAt }', ['no_badges 400', 'bad_expiry 400']),
+  E('shares.list', 'GET', '/api/v1/shares', 'candidate', 'self', 8, false, '', '200 { items: [{ id, badgeIds, createdAt, expiresAt, status, opens, lastOpenAt? }], next }. Opens are counted, never attributed.'),
+  E('shares.revoke', 'DELETE', '/api/v1/shares/:id', 'candidate', 'owner', 8, false, '', '200 { ok }'),
+  E('status.list', 'GET', '/status/badges.json', 'public', 'none', 8, false, '', '200 the signed status list: revoked and superseded badges by position.'),
+  E('keys', 'GET', '/.well-known/skillink-keys.json', 'public', 'none', 3, false, '', '200 { keys: [{ keyId, alg: "EdDSA", publicKey, retiredAt? }] }'),
+  // Public pages (server-rendered HTML, no JavaScript needed)
+  E('page.passport', 'GET', '/p/:id', 'public', 'public-id', 9, false, '', '200 HTML. A dead link gets 404 HTML that says "This link is no longer available. Ask for a new one." and records the open only when the link is live.'),
+  E('page.badge', 'GET', '/b/:id', 'public', 'public-id', 9, false, '', '200 HTML'),
+  E('page.verify', 'GET', '/verify', 'public', 'none', 9, false, '?code', '200 HTML'),
+  // Candidate side of recruiting
+  E('visibility.get', 'GET', '/api/v1/me/visibility', 'candidate', 'self', 11, false, '', '200 { discoverable, shownBadgeIds }'),
+  E('visibility.put', 'PUT', '/api/v1/me/visibility', 'candidate', 'self', 11, false, '{ discoverable, shownBadgeIds }', '200 { discoverable, shownBadgeIds }', ['bad_badges 400']),
+  E('views.list', 'GET', '/api/v1/me/views', 'candidate', 'self', 11, false, '', '200 { items: [{ employerId, employerName, at }], next }. An employer, never a person.'),
+  E('blocks.create', 'POST', '/api/v1/me/blocks', 'candidate', 'self', 11, false, '{ employerId }, an id the candidate was shown', '200 { ok }. The candidate drops out of that employer\u2019s search and invites stop.', ['unknown_employer 404']),
+  E('invites.list', 'GET', '/api/v1/me/invites', 'candidate', 'self', 11, false, '', '200 { items: [{ id, employerName, roleTitle, message, replyTo, sentAt, state }], next }'),
+  E('invites.decline', 'POST', '/api/v1/invites/:id/decline', 'candidate', 'owner', 11, false, '', '200 { ok }'),
+  E('invites.block', 'POST', '/api/v1/invites/:id/block', 'candidate', 'owner', 11, false, '', '200 { ok }. Blocks the employer.'),
+  E('reports.create', 'POST', '/api/v1/reports', 'user', 'self', 10, false, '{ kind: "question" | "result" | "listing" | "recruiter", targetId, note? (1000 characters) }', '201 { id }', ['bad_kind 400']),
+  E('jobs.list', 'GET', '/api/v1/jobs', 'public', 'none', 12, false, '?limit, cursor', '200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expiresAt }], next }. Matching against the passport happens on the phone.'),
+  // Recruiter side
+  E('employer.create', 'POST', '/api/v1/employer', 'recruiter', 'self', 11, false, '{ name, website, hiringFor, roleTitle, cacNumber? }', '201 { employer: { id, state: "pending" } }. A CAC number is required when the account email is a free-mail address.', ['already_joined 409', 'cac_required 400', 'bad_employer 400']),
+  E('employer.get', 'GET', '/api/v1/employer', 'recruiter', 'self', 11, false, '', '200 { employer: { id, state, reason?, name, website, hiringFor, roleTitle } | null }'),
+  E('employer.patch', 'PATCH', '/api/v1/employer', 'recruiter', 'self', 11, false, '{ name?, website?, hiringFor?, roleTitle?, cacNumber? }', '200 { employer }. From `needs_info` it moves the employer back to `pending`.', ['no_employer 404', 'bad_employer 400']),
+  E('checks.create', 'POST', '/api/v1/employer/checks', 'recruiter', 'self', 11, false, '{ input }, a share link or a code', '200 { passport }, as the public page shows it. Logged under recent checks.', ['link_unavailable 404']),
+  E('checks.list', 'GET', '/api/v1/employer/checks', 'recruiter', 'self', 11, false, '', '200 { items: [{ at, candidateName, badgeCount }], next }'),
+  E('candidates.search', 'GET', '/api/v1/candidates', 'approved', 'employer', 11, false, '?career, skills (all of), minProof, minIdentity, cursor, limit', '200 { items: [{ handle, name, matched, shownBadges: [{ skillId, proofLevel, identityLevel, status }] }], next }. Only discoverable people who have not blocked this employer; valid badges by default.'),
+  E('candidates.get', 'GET', '/api/v1/candidates/:handle', 'approved', 'employer', 11, false, '', '200 { candidate: { handle, name, identityLevel, badges }, shortlisted, invited }. Counts as a view: logged, and limited per day.', ['view_limit 429']),
+  E('shortlist.list', 'GET', '/api/v1/shortlist', 'approved', 'employer', 11, false, '', '200 { items: [{ handle, name, badges: [{ skillId, status, changed }] }] }'),
+  E('shortlist.add', 'PUT', '/api/v1/shortlist/:handle', 'approved', 'employer', 11, false, '', '200 { ok }'),
+  E('shortlist.remove', 'DELETE', '/api/v1/shortlist/:handle', 'approved', 'employer', 11, false, '', '200 { ok }'),
+  E('invites.create', 'POST', '/api/v1/candidates/:handle/invite', 'approved', 'employer', 11, false, '{ roleTitle (100), message (500), replyTo: email or web address }', '201 { id }. Emails the candidate. Their address is never returned.', ['bad_invite 400', 'invite_limit 429']),
+  // Staff
+  E('review.next', 'GET', '/api/v1/staff/review/next', 'staff', 'staff', 4, false, '?skillId', '200 { item } or { item: null }. Never a question the reviewer wrote.'),
+  E('review.decide', 'POST', '/api/v1/staff/review/:itemId', 'staff', 'staff', 4, false, '{ decision: "approve" | "needs_change" | "retire", bank?: "practice" | "exam", note }', '200 { item: { id, state, bank? } }', ['note_required 400', 'bank_required 400', 'reviewer_is_author 403', 'bad_transition 409']),
+  E('import.csv', 'POST', '/api/v1/staff/import', 'staff', 'staff', 4, false, 'text/csv body, up to 1 MB', '200 { imported, errors: [{ row, field, message }] }. Nothing is imported while any row has an error.', ['bad_csv 400', 'row_errors 422']),
+  E('queue.list', 'GET', '/api/v1/staff/queue', 'staff', 'staff', 10, false, '?kind: "report" | "hold" | "contest", state, cursor', '200 { items, next }'),
+  E('queue.decide', 'POST', '/api/v1/staff/queue/:kind/:id/decide', 'staff', 'staff', 10, false, '{ decision, reason }', '200 { ok }', ['reason_required 400', 'bad_decision 400', 'bad_transition 409']),
+  E('badges.revoke', 'POST', '/api/v1/staff/badges/:id/revoke', 'admin', 'staff', 10, false, '{ reason }', '200 { ok }. The signed status list changes.', ['reason_required 400', 'already_revoked 409']),
+  E('employers.list', 'GET', '/api/v1/staff/employers', 'admin', 'staff', 10, false, '?state, cursor', '200 { items, next }'),
+  E('employers.decide', 'POST', '/api/v1/staff/employers/:id/decide', 'admin', 'staff', 10, false, '{ decision: "approve" | "needs_info" | "not_approved" | "suspend" | "reinstate", reason }', '200 { employer }. Emails the recruiter the reason. A reason is required for every decision except approve and reinstate.', ['reason_required 400', 'bad_transition 409']),
+  E('jobs.create', 'POST', '/api/v1/staff/jobs', 'admin', 'staff', 10, false, '{ title, company, applyUrl, requiredSkillIds, expiresAt }', '201 { job }', ['bad_job 400']),
+  E('jobs.patch', 'PATCH', '/api/v1/staff/jobs/:id', 'admin', 'staff', 10, false, '{ title?, company?, applyUrl?, requiredSkillIds?, expiresAt? }', '200 { job }', ['bad_job 400']),
+  E('jobs.expire', 'POST', '/api/v1/staff/jobs/:id/expire', 'admin', 'staff', 10, false, '', '200 { ok }'),
+  E('audit.list', 'GET', '/api/v1/staff/audit', 'admin', 'staff', 10, false, '?action, subjectType, subjectId, cursor', '200 { items: [{ seq, at, actorId, actorRole, action, subjectType, subjectId, detail }], next }'),
+];
