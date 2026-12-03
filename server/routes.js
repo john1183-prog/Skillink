@@ -3,6 +3,7 @@ import {
   findOrCreateUser, getSession, hashPassword, issueCode, listSessions, needsRehash, normalizeEmail, passwordProblem,
   revokeSession, rowToUser, verifyPassword,
 } from './lib/auth.js';
+import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, sameSiteWrite, sendJson } from './lib/http.js';
 
 export const COOKIE = 'skillink_sid';
@@ -64,7 +65,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
         });
       } catch (err) {
         dropCode(ctx, email);
-        console.error('mail failed:', err.message);
+        logError('mail', err);
         throw new HttpError(502, 'mail_failed', 'We could not send the email. Try again in a moment.');
       }
       // The same answer whether or not the address already has an account.
@@ -256,7 +257,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       if (err instanceof HttpError) {
         return sendJson(res, err.status, { error: { code: err.code, message: err.message, ...err.extra } });
       }
-      console.error(err);
+      logError('api', err);
       sendJson(res, 500, { error: { code: 'server_error', message: 'Something went wrong.' } });
     }
   };
