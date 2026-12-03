@@ -11,7 +11,7 @@ Decided in chat 1 (3 Dec 2026). Tests that enforce each rule are named in bracke
 
 ## Account enumeration
 Nobody should be able to ask Skillink whether an email has an account.
-1. `POST /auth/request` gives the same body and status for known and unknown emails, and does the same work (a code is made and an email is sent either way). [server.test.js]
+1. `POST /auth/request` gives the same body and status for known and unknown emails, and does the same work (a code is made and an email is sent either way). [enumeration.test.js]
 2. `POST /auth/verify` fails the same way whether or not the account exists: a missing code and an expired one are both `expired`. A new account is created only after the code proves the person holds the email, so `isNew` tells the caller nothing they did not already know.
 3. `POST /auth/login` answers `invalid_credentials` for an unknown email, a wrong password, an account with no password and a staff account, and spends the same time on all of them (a dummy hash is checked when there is no real one). [server.test.js]
 4. The door never reveals an account. An existing email keeps its role whichever door it uses, and nobody is told they used the wrong door.
