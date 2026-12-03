@@ -123,5 +123,5 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, mailer, close: () => db.close() };
+  return { handler, db, mailer, routes: api.routes, close: () => db.close() };
 }

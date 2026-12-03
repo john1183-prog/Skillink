@@ -237,10 +237,10 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/sessions', handlers.sessions],
     ['DELETE', '/api/v1/sessions/:id', handlers.revoke],
     ['POST', '/api/v1/sync', handlers.sync],
-  ].map(([method, path, handler]) => ({ method, handler, ...compile(path) }));
-  if (config.devInbox && !config.production) table.push({ method: 'GET', handler: handlers.inbox, ...compile('/api/dev/inbox') });
+  ].map(([method, path, handler]) => ({ method, path, handler, ...compile(path) }));
+  if (config.devInbox && !config.production) table.push({ method: 'GET', path: '/api/dev/inbox', handler: handlers.inbox, ...compile('/api/dev/inbox') });
 
-  return async function handle(req, res, url) {
+  async function handle(req, res, url) {
     const path = url.pathname;
     const candidates = table.filter((r) => r.re.test(path));
     const route = candidates.find((r) => r.method === req.method);
@@ -260,5 +260,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       logError('api', err);
       sendJson(res, 500, { error: { code: 'server_error', message: 'Something went wrong.' } });
     }
-  };
+  }
+  handle.routes = table.map(({ method, path }) => ({ method, path }));
+  return handle;
 }
