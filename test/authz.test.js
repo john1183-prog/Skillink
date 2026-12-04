@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../server/app.js';
+import { createSession } from '../server/lib/auth.js';
 import { loadConfig } from '../server/lib/config.js';
-import { ENDPOINTS, ROLE_COLUMNS, rolesOf } from '../server/contract.js';
+import { ENDPOINTS, rolesOf } from '../server/contract.js';
 
 // One authorisation test per endpoint in server/contract.js. An endpoint that is not built yet is a TODO stub
 // that fails on purpose until the builder writes the real checks. A built endpoint is checked for real.
@@ -12,7 +13,7 @@ async function boot() {
   const app = createApp(config, { dbFile: ':memory:', scrypt: { N: 1024, r: 8, p: 1 } });
   const server = http.createServer(app.handler);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { base: `http://127.0.0.1:${server.address().port}`, close: () => { server.close(); server.closeAllConnections(); app.close(); } };
+  return { app, base: `http://127.0.0.1:${server.address().port}`, close: () => { server.close(); server.closeAllConnections(); app.close(); } };
 }
 
 for (const ep of ENDPOINTS) {
@@ -21,21 +22,31 @@ for (const ep of ENDPOINTS) {
     test(label, { todo: `built in chat ${ep.chat}` }, () => assert.fail('write the authorisation checks together with the endpoint'));
     continue;
   }
-  test(label, async (t) => {
-    const s = await boot();
+  test(label, async () => {
+    const hasBody = !['GET', 'DELETE'].includes(ep.method);
+    const url = (s) => s.base + ep.path.replace(/:\w+/g, 'x');
+    const call = async (s, cookie) => {
+      const res = await fetch(url(s), { method: ep.method, headers: { 'sec-fetch-site': 'same-origin', ...(hasBody ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}) }, body: hasBody ? '{}' : undefined });
+      return { status: res.status, body: await res.json().catch(() => ({})) };
+    };
+    // A guest.
+    let s = await boot();
     try {
-      const hasBody = !['GET', 'DELETE'].includes(ep.method);
-      const res = await fetch(s.base + ep.path.replace(/:\w+/g, 'x'), { method: ep.method, headers: hasBody ? { 'content-type': 'application/json' } : {}, body: hasBody ? '{}' : undefined });
-      const body = await res.json().catch(() => ({}));
-      if (rolesOf(ep).includes('guest')) {
-        assert.notEqual(body.error?.code, 'unauthorized', 'a guest may call this');
-      } else {
-        assert.equal(res.status, 401);
-        assert.equal(body.error?.code, 'unauthorized');
-      }
+      const { status, body } = await call(s);
+      if (rolesOf(ep).includes('guest')) assert.notEqual(body.error?.code, 'unauthorized', 'a guest may call this');
+      else { assert.equal(status, 401); assert.equal(body.error?.code, 'unauthorized'); }
     } finally { s.close(); }
-    if (ROLE_COLUMNS.slice(1).some((r) => !rolesOf(ep).includes(r))) {
-      await t.test('a signed-in caller of a role not listed gets 403 forbidden_role', { todo: 'needRole lands in chat 2' }, () => assert.fail('needRole does not exist yet'));
+    // Every signed-in role that a session can have today. A fresh app each time, because some endpoints delete the caller.
+    for (const role of ['candidate', 'recruiter', 'reviewer', 'admin']) {
+      s = await boot();
+      try {
+        s.app.db.prepare('INSERT INTO users (id, email, created_at, last_seen_at, role) VALUES (?, ?, 1, 1, ?)').run(role, `${role}@example.com`, role);
+        const cookie = `skillink_sid=${createSession({ db: s.app.db, now: Date.now }, role, 'test').token}`;
+        const { status, body } = await call(s, cookie);
+        const allowed = rolesOf(ep).includes(role === 'recruiter' ? 'recruiter' : role);
+        if (allowed) assert.ok(!['unauthorized', 'forbidden_role'].includes(body.error?.code), `${role} may call this, got ${status} ${body.error?.code}`);
+        else { assert.equal(status, 403, `${role} must be refused`); assert.equal(body.error?.code, 'forbidden_role'); }
+      } finally { s.close(); }
     }
   });
 }

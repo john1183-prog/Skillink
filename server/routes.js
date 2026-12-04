@@ -16,9 +16,10 @@ const SYNC_TYPES = {
     && Number.isInteger(p.total) && p.total >= 1 && p.total <= 1000,
 };
 
-const publicUser = (u) => ({ id: u.id, email: u.email, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword) });
+const STAFF = new Set(['reviewer', 'admin']);
+const publicUser = (u) => ({ id: u.id, email: u.email, role: u.role, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword) });
 const PASSWORD_MESSAGES = {
-  too_short: 'Use at least 8 characters.',
+  too_short: 'Use at least 15 characters. A few ordinary words strung together work well.',
   too_long: 'That password is too long. Use 128 characters or fewer.',
   too_common: 'That password is too easy to guess. Try something longer or less common.',
   same_as_email: "Your password can't be your email.",
@@ -39,11 +40,17 @@ export function createApi({ ctx, config, mailer, limiter }) {
     return c.session;
   };
 
+  const needRole = (c, ...roles) => {
+    const session = need(c);
+    if (!roles.includes(session.user.role)) throw new HttpError(403, 'forbidden_role', 'This is not available to your kind of account.');
+    return session;
+  };
+
   const handlers = {
     health: ({ res }) => sendJson(res, 200, { ok: true }),
 
     async authRequest({ req, res }) {
-      const body = await readJson(req);
+      const body = await readJson(req, 4096);
       const email = normalizeEmail(body.email);
       if (!email) throw new HttpError(400, 'invalid_email', 'That email does not look right.');
       const ip = clientIp(req, config);
@@ -56,7 +63,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       if (!limiter.allow(`req:email:${email}`, 5, HOUR)) {
         throw new HttpError(429, 'rate_limited', 'Too many codes requested for this email. Try again in an hour.');
       }
-      const issued = issueCode(ctx, email);
+      const issued = issueCode(ctx, email, body.door === 'recruiter' ? 'recruiter' : 'student');
       try {
         await mailer.send({
           to: email,
@@ -73,7 +80,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     },
 
     async authVerify({ req, res }) {
-      const body = await readJson(req);
+      const body = await readJson(req, 4096);
       const email = normalizeEmail(body.email);
       const code = typeof body.code === 'string' ? body.code.trim() : '';
       if (!email || !/^\d{6}$/.test(code)) throw new HttpError(400, 'invalid_code', 'Enter the 6-digit code.');
@@ -87,13 +94,16 @@ export function createApi({ ctx, config, mailer, limiter }) {
         }
         throw new HttpError(410, 'expired', 'That code has expired. Ask for a new one.');
       }
-      const { user, isNew } = findOrCreateUser(ctx, email);
+      const known = ctx.db.prepare('SELECT role FROM users WHERE email = ?').get(email);
+      // Staff sign in at their own door, and a public door answers them like any wrong code.
+      if (known && STAFF.has(known.role)) throw new HttpError(400, 'invalid_code', 'That code is not right.');
+      const { user, isNew } = findOrCreateUser(ctx, email, result.door === 'recruiter' ? 'recruiter' : 'candidate');
       const { token } = createSession(ctx, user.id, req.headers['user-agent']);
       sendJson(res, 200, { ok: true, isNew, user: publicUser(rowToUser(user)) }, { 'Set-Cookie': sessionCookie(token) });
     },
 
     async login({ req, res }) {
-      const body = await readJson(req);
+      const body = await readJson(req, 4096);
       const email = normalizeEmail(body.email);
       const password = typeof body.password === 'string' ? body.password : '';
       const emailKey = `login:email:${email}`;
@@ -104,7 +114,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       }
       const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
       const usable = password.length > 0 && password.length <= 128;
-      const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row);
+      const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row) && !STAFF.has(row.role);
       if (!ok) {
         limiter.record(ipKey, 15 * MIN);
         if (email) limiter.record(emailKey, 15 * MIN);
@@ -123,7 +133,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     // right after proving the email with a code (which is how "forgot password" works).
     async setPassword(c) {
       const { user, sessionId, via, createdAt } = need(c);
-      const body = await readJson(c.req);
+      const body = await readJson(c.req, 16_384);
       const problem = passwordProblem(body.password, user.email);
       if (problem) throw new HttpError(400, 'weak_password', PASSWORD_MESSAGES[problem], { reason: problem });
       const row = ctx.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id);
@@ -155,7 +165,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
     async patchMe(c) {
       const { user } = need(c);
-      const body = await readJson(c.req);
+      const body = await readJson(c.req, 16_384);
       const input = body.profile;
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw new HttpError(400, 'bad_profile', 'Send a profile object.');
       const next = { ...user.profile };
@@ -191,8 +201,8 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
     // Uploads things done on a device (for example practice results). Retrying is safe: ids are unique.
     async sync(c) {
-      const { user } = need(c);
-      const body = await readJson(c.req, 400_000);
+      const { user } = needRole(c, 'candidate');
+      const body = await readJson(c.req, 65_536);
       if (!Array.isArray(body.items) || body.items.length > 100) throw new HttpError(400, 'bad_items', 'Send up to 100 items.');
       const accepted = [];
       const rejected = [];

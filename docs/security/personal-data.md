@@ -28,6 +28,7 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Reports | `reports` | the reporter | handle problems | staff | 24 months after the decision | kept, with the reporter removed |
 | Audit log | `audit_log` | staff and subjects, by id only | accountability | admins | 24 months, then deletable | kept: it holds ids, codes and reasons, never names or emails, and `actor_id` has no key back to a person once the account is gone |
 | Event counts | `event_counts` | no one | product counts | admins | 24 months | not personal data |
+| Rate-limit counters | `rate_buckets` | everyone who calls the API | slow down guessing and abuse | no one | the length of the limit window (at most an hour); expired rows are swept | not tied to an account: the keys are SHA-256 hashes of the limit name and the address or email, so nothing readable is stored |
 | Server logs | process output | no one | find faults | the builder | 14 days, with emails, tokens and codes removed (`server/lib/log.js`) | not tied to an account |
 | Backups | encrypted snapshots, different provider | everyone | recover from loss | the builder | 35 days | ages out |
 | Email provider records | Resend (processor) | everyone we email | deliver codes and invites | the builder, the provider | the provider\u2019s own period (check it, backlog) | request deletion from the provider |

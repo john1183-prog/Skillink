@@ -63,9 +63,11 @@ export function clientIp(req, config) {
 
 // Browsers always send Origin on cross-site writes. Refuse any whose origin is not this site.
 export function sameSiteWrite(req) {
-  if (req.headers['sec-fetch-site'] === 'cross-site') return false;
+  // A write must say where it came from. Sec-Fetch-Site wins; Origin is the fallback; neither is refused (E14).
+  const site = req.headers['sec-fetch-site'];
+  if (site) return site === 'same-origin';
   const origin = req.headers.origin;
-  if (!origin) return true;
+  if (!origin) return false;
   try {
     return new URL(origin).host === req.headers.host;
   } catch {

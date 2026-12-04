@@ -10,7 +10,7 @@ test('asking for a code gives the same answer for a known and an unknown email',
   const server = http.createServer(app.handler);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const ask = async (email) => {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/auth/request`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, door: 'recruiter' }) });
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/v1/auth/request`, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ email, door: 'recruiter' }) });
     return { status: res.status, body: await res.json() };
   };
   try {

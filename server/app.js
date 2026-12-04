@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { openDb } from './lib/db.js';
-import { createLimiter } from './lib/rate.js';
+import { createSqlLimiter } from './lib/rate.js';
 import { createMailer } from './lib/mail.js';
 import { createApi } from './routes.js';
 import { logError } from './lib/log.js';
@@ -24,6 +24,9 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
@@ -44,7 +47,7 @@ function devSecret(config) {
 export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mailer: injectedMailer } = {}) {
   const db = openDb(dbFile ?? join(config.dataDir, 'skillink.db'));
   const mailer = injectedMailer || createMailer(config);
-  const limiter = createLimiter(now);
+  const limiter = createSqlLimiter(db, now);
   const ctx = { db, secret: config.secret || devSecret(config), now, scrypt };
   const api = createApi({ ctx, config, mailer, limiter });
   const squeezed = new Map();
@@ -124,4 +127,12 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   }
 
   return { handler, db, mailer, routes: api.routes, close: () => db.close() };
+}
+
+// Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).
+export function configureServer(server) {
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  return server;
 }
