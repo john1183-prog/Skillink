@@ -99,6 +99,11 @@ try:
         pg.screenshot(path=f'{OUT}/no-js.png')
         c.close()
 
+        # Help gives a way to reach a person
+        c = ctx(); pg = c.new_page(); pg.goto(BASE + '/help'); pg.wait_for_selector('h1')
+        check('Help shows the support email', pg.locator('a[href="mailto:skillink01@gmail.com"]').count() == 1)
+        pg.screenshot(path=f'{OUT}/help.png'); c.close()
+
         # 7. no sideways scroll on the new screens at two widths
         for w in (360, 1280):
             c = b.new_context(viewport={'width': w, 'height': 800}); pg = c.new_page()
