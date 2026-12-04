@@ -227,7 +227,7 @@ export default async function signin({ query, navigate }) {
   function stepPassword(reset, welcome) {
     const pw = passwordField({
       id: 'new', label: reset ? 'New password' : 'Password', autocomplete: 'new-password',
-      hint: 'At least 8 characters. A short sentence works well.',
+      hint: 'At least 15 characters. A few ordinary words work well.',
     });
     const err = h('p', { class: 'err', role: 'alert' });
     const button = h('button', { class: 'btn', type: 'submit' }, 'Save password');
