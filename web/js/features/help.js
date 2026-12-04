@@ -9,6 +9,7 @@ export default async function help() {
     q('Passwords', 'A password is optional. If you set one, use at least 15 characters. A few ordinary words strung together work well.'),
     q('No signal', 'Practice works offline. Signing in and sharing need a connection.'),
     q('Recruiters', 'Use the recruiter sign-in with your work email. You can check a passport without an account.'),
+    h('div', null, h('h2', null, 'Still stuck?'), h('p', null, 'Email us at ', h('a', { class: 'inline', href: 'mailto:skillink01@gmail.com' }, 'skillink01@gmail.com'), ' and say what you were trying to do.')),
     h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: '/' }, 'Back to Home')));
   const el = h('div', null, band({ slim: true }), sheet);
   return { el, title: 'Help' };
