@@ -75,15 +75,18 @@ const COMMON_PASSWORDS = new Set([
 
 // Length matters more than rules, so this only checks length and the most obvious bad choices.
 // Returns a reason code, or null when the password is acceptable.
+// Common choices that are long enough to pass the length rule. A repeated short chunk is refused separately.
+const LONG_COMMON = new Set(['passwordpassword', 'iloveyouiloveyou', 'qwertyuiopasdfghjkl', 'abcdefghijklmnop', '1q2w3e4r5t6y7u8i9o0p', 'letmeinletmeinletmein']);
+
 export function passwordProblem(password, email = '') {
   if (typeof password !== 'string') return 'too_short';
   const p = prepare(password);
-  if ([...p].length < 8) return 'too_short';
+  if ([...p].length < 15) return 'too_short';
   if (p.length > 128) return 'too_long';
   const lower = p.toLowerCase();
   const local = email.split('@')[0];
   if (lower === email || (local.length >= 4 && lower === local)) return 'same_as_email';
-  if (COMMON_PASSWORDS.has(lower) || /^(.)\1+$/.test(p) || /^(0123456789|1234567890|87654321|987654321)$/.test(p)) return 'too_common';
+  if (COMMON_PASSWORDS.has(lower) || LONG_COMMON.has(lower) || /^(.{1,4})\1+$/.test(p) || /^(0123456789|1234567890|9876543210)+\d{0,9}$/.test(p)) return 'too_common';
   return null;
 }
 
@@ -106,7 +109,7 @@ export function cooldownLeft({ db, now }, email) {
 }
 
 // Creates (or replaces) the live code for an email. Returns the code, or the seconds to wait.
-export function issueCode({ db, secret, now }, email) {
+export function issueCode({ db, secret, now }, email, door = 'student') {
   const t = now();
   const existing = db.prepare('SELECT sent_at FROM login_codes WHERE email = ?').get(email);
   if (existing && t - existing.sent_at < RESEND_AFTER_MS) {
@@ -114,9 +117,9 @@ export function issueCode({ db, secret, now }, email) {
   }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   db.prepare(
-    `INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?)
-     ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at`,
-  ).run(email, hmac(secret, email, code), t + CODE_TTL_MS, t);
+    `INSERT INTO login_codes (email, code_hash, expires_at, attempts, sent_at, door) VALUES (?, ?, ?, 0, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at, door = excluded.door`,
+  ).run(email, hmac(secret, email, code), t + CODE_TTL_MS, t, door);
   return { code };
 }
 
@@ -136,7 +139,7 @@ export function checkCode({ db, secret, now }, email, code) {
   const wanted = Buffer.from(row.code_hash);
   if (given.length === wanted.length && timingSafeEqual(given, wanted)) {
     dropCode({ db }, email);
-    return { ok: true };
+    return { ok: true, door: row.door };
   }
   const attempts = row.attempts + 1;
   if (attempts >= MAX_CODE_ATTEMPTS) {
@@ -147,13 +150,13 @@ export function checkCode({ db, secret, now }, email, code) {
   return { ok: false, reason: 'invalid', attemptsLeft: MAX_CODE_ATTEMPTS - attempts };
 }
 
-export function findOrCreateUser({ db, now }, email) {
+export function findOrCreateUser({ db, now }, email, role = 'candidate') {
   const found = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
   if (found) return { user: found, isNew: false };
   const t = now();
-  const user = { id: randomUUID(), email, profile: '{}', created_at: t, last_seen_at: t };
-  db.prepare('INSERT INTO users (id, email, profile, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)').run(
-    user.id, email, user.profile, t, t,
+  const user = { id: randomUUID(), email, profile: '{}', created_at: t, last_seen_at: t, role };
+  db.prepare('INSERT INTO users (id, email, profile, created_at, last_seen_at, role) VALUES (?, ?, ?, ?, ?, ?)').run(
+    user.id, email, user.profile, t, t, role,
   );
   return { user, isNew: true };
 }
@@ -197,6 +200,7 @@ export function rowToUser(row) {
   return {
     id: row.id,
     email: row.email,
+    role: row.role,
     profile: JSON.parse(row.profile || '{}'),
     createdAt: row.created_at,
     hasPassword: Boolean(row.password_hash),

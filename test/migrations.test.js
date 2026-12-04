@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../server/lib/db.js';
@@ -50,7 +50,7 @@ test('migrations 003 onward apply to a copy of a v2 database with no data lost',
     }
     assert.deepEqual(rows(db, 'SELECT DISTINCT role FROM users'), [{ role: 'candidate' }], 'existing accounts become candidates');
     assert.deepEqual(rows(db, 'SELECT door FROM login_codes'), [{ door: 'student' }]);
-    assert.equal(one(db, 'SELECT count(*) n FROM schema_migrations').n, 8);
+    assert.equal(one(db, 'SELECT count(*) n FROM schema_migrations').n, readdirSync(new URL('../server/migrations/', import.meta.url)).length);
     assert.deepEqual(rows(db, 'PRAGMA foreign_key_check'), []);
     assert.equal(one(db, 'PRAGMA integrity_check').integrity_check, 'ok');
     db.close();

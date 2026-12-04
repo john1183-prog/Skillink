@@ -3,11 +3,11 @@
 // Settings come from environment variables; see server/lib/config.js.
 import http from 'node:http';
 import { loadConfig } from './lib/config.js';
-import { createApp } from './app.js';
+import { createApp, configureServer } from './app.js';
 
 const config = loadConfig();
 const app = createApp(config);
-const server = http.createServer(app.handler);
+const server = configureServer(http.createServer(app.handler));
 
 server.listen(config.port, config.host, () => {
   console.log(`Skillink is running at http://${config.host}:${config.port} (mail: ${config.mail.driver})`);

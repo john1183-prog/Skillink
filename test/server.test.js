@@ -21,7 +21,7 @@ async function boot(env = {}, options = {}) {
       async call(method, path, body, headers = {}) {
         const res = await fetch(base + path, {
           method,
-          headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
+          headers: { 'sec-fetch-site': 'same-origin', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(cookie ? { cookie } : {}), ...headers },
           body: body === undefined ? undefined : JSON.stringify(body),
         });
         const set = res.headers.get('set-cookie');
@@ -203,7 +203,7 @@ test('profile updates are validated', async () => {
 test('cross-site writes are refused', async () => {
   const s = await boot();
   try {
-    const res = await s.client().call('POST', '/api/v1/auth/request', { email: 'a@b.co' }, { origin: 'https://evil.example' });
+    const res = await s.client().call('POST', '/api/v1/auth/request', { email: 'a@b.co' }, { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
     assert.equal(res.status, 403);
     assert.equal(s.app.mailer.inbox.length, 0);
   } finally { s.close(); }
@@ -301,10 +301,12 @@ test('a wrong password and an unknown email look the same', async () => {
 
 test('password rules: length and the obvious bad choices', () => {
   assert.equal(passwordProblem('short', 'a@b.co'), 'too_short');
-  assert.equal(passwordProblem('Password123', 'a@b.co'), 'too_common');
-  assert.equal(passwordProblem('aaaaaaaaaa', 'a@b.co'), 'too_common');
-  assert.equal(passwordProblem('12345678', 'a@b.co'), 'too_common');
-  assert.equal(passwordProblem('ada.lovelace', 'ada.lovelace@example.com'), 'same_as_email');
+  assert.equal(passwordProblem('a1b2c3d4e5f6g7', 'a@b.co'), 'too_short', '14 characters is one short');
+  assert.equal(passwordProblem('passwordpassword', 'a@b.co'), 'too_common');
+  assert.equal(passwordProblem('aaaaaaaaaaaaaaaa', 'a@b.co'), 'too_common');
+  assert.equal(passwordProblem('abcdabcdabcdabcd', 'a@b.co'), 'too_common');
+  assert.equal(passwordProblem('1234567890123456', 'a@b.co'), 'too_common');
+  assert.equal(passwordProblem('adalovelace.countess', 'adalovelace.countess@example.com'), 'same_as_email');
   assert.equal(passwordProblem('x'.repeat(129), 'a@b.co'), 'too_long');
   assert.equal(passwordProblem(PW, 'a@b.co'), null);
   assert.equal(passwordProblem('pass phrase with spaces', 'a@b.co'), null);
@@ -316,7 +318,7 @@ test('the server rejects weak passwords and needs a session', async () => {
     const c = s.client();
     assert.equal((await c.call('POST', '/api/v1/me/password', { password: PW })).status, 401);
     await s.signIn(c);
-    const weak = await c.call('POST', '/api/v1/me/password', { password: 'password123' });
+    const weak = await c.call('POST', '/api/v1/me/password', { password: 'passwordpassword' });
     assert.equal(weak.status, 400);
     assert.equal(weak.data.error.reason, 'too_common');
     assert.equal(s.app.db.prepare('SELECT password_hash FROM users').get().password_hash, null);

@@ -344,6 +344,14 @@ CREATE TABLE event_counts (
 )
 ```
 
+```sql
+CREATE TABLE rate_buckets (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  reset_at INTEGER NOT NULL
+)
+```
+
 ## Indexes
 
 ```sql
@@ -368,6 +376,7 @@ CREATE INDEX jobs_live ON jobs(expires_at)
 CREATE INDEX reports_queue ON reports(state, created_at)
 CREATE INDEX audit_subject ON audit_log(subject_type, subject_id)
 CREATE INDEX audit_actor ON audit_log(actor_id, at)
+CREATE INDEX rate_buckets_reset ON rate_buckets(reset_at)
 ```
 
 ## Triggers
