@@ -50,13 +50,19 @@ async function reconcileProfile(user) {
 }
 
 // Shows the remembered account at once (so it works offline), then confirms with the server.
-export async function loadUser() {
+// Resolves as soon as the remembered account is in the store (a fast local read), so the router can decide
+// who may open a screen without waiting for the network.
+export const userReady = (async () => {
   try {
     const cached = await kvGet('user');
     if (cached) store.set({ user: cached });
   } catch {
     /* start as a guest */
   }
+})();
+
+export async function loadUser() {
+  await userReady;
   const res = await api('/api/v1/me');
   if (!res.ok || !res.data) return; // offline or unreachable: keep what we have
   if (res.data.user) {
@@ -84,7 +90,10 @@ export async function changePassword(password, currentPassword) {
   return res;
 }
 
-export const requestCode = (email) => api('/api/v1/auth/request', { method: 'POST', body: { email } });
+export const requestCode = (email, door = 'student') => api('/api/v1/auth/request', { method: 'POST', body: { email, door } });
+
+// Where an account lands after signing in: recruiters in their workspace, everyone else on Home.
+export const landingFor = (user) => (user && user.role === 'recruiter' ? '/hire' : '/');
 
 export async function verifyCode(email, code) {
   const res = await api('/api/v1/auth/verify', { method: 'POST', body: { email, code } });
