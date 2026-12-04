@@ -1,0 +1,15 @@
+import { h } from '../core/dom.js';
+import { band } from '../ui/band.js';
+
+export default async function help() {
+  const q = (title, ...body) => h('div', null, h('h2', null, title), ...body.map((t) => h('p', null, t)));
+  const sheet = h('section', { class: 'sheet' },
+    h('h1', null, 'Help'),
+    q('Signing in', 'Enter your email and we send a 6-digit code. It works for 10 minutes. If nothing arrives in a minute, check your spam folder, then ask for a new code.'),
+    q('Passwords', 'A password is optional. If you set one, use at least 15 characters. A few ordinary words strung together work well.'),
+    q('No signal', 'Practice works offline. Signing in and sharing need a connection.'),
+    q('Recruiters', 'Use the recruiter sign-in with your work email. You can check a passport without an account.'),
+    h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: '/' }, 'Back to Home')));
+  const el = h('div', null, band({ slim: true }), sheet);
+  return { el, title: 'Help' };
+}

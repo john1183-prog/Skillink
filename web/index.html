@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/app.css">
 <script type="module" src="/js/main.js"></script>
+<script nomodule src="/js/legacy.js"></script>
 </head>
 <body data-paper="cream" data-chrome="full">
 <div id="app">
@@ -21,6 +22,6 @@
   <div id="toasts" class="toasts"></div>
   <div id="announce" class="sr-only" role="status" aria-live="polite"></div>
 </div>
-<noscript><p style="padding:24px;font-family:system-ui">Skillink needs JavaScript to run.</p></noscript>
+<noscript><section class="unsupported"><h1>Skillink needs JavaScript</h1><p>Turn JavaScript on in your browser settings, then reload this page.</p></section></noscript>
 </body>
 </html>

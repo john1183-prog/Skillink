@@ -1,5 +1,6 @@
 import { h } from '../core/dom.js';
-import { changePassword, loginWithPassword, requestCode, verifyCode } from '../core/auth.js';
+import { changePassword, landingFor, loginWithPassword, requestCode, verifyCode } from '../core/auth.js';
+import { store } from '../core/state.js';
 import { kvGet, kvSet } from '../core/db.js';
 import { band } from '../ui/band.js';
 import { passwordField } from '../ui/fields.js';
@@ -41,7 +42,7 @@ const safeNext = (n) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/'
 
 // Sign in with email and password. Creating an account and resetting a password both go through
 // an emailed 6-digit code, which also proves the address. A password is optional unless the flag above says otherwise.
-export default async function signin({ query, navigate }) {
+export default async function signin({ query, navigate, door = 'student' }) {
   const next = safeNext(query.get('next'));
   let email = '';
   try {
@@ -63,7 +64,7 @@ export default async function signin({ query, navigate }) {
   const finish = (message) => {
     clearInterval(timer);
     toast(message);
-    navigate(next, { replace: true });
+    navigate(query.get('next') ? next : landingFor(store.get().user), { replace: true });
   };
   const emailInput = (enterkeyhint) => h('input', {
     id: 'email', type: 'email', name: 'email', autocomplete: 'username', inputmode: 'email', autocapitalize: 'none',
@@ -98,11 +99,13 @@ export default async function signin({ query, navigate }) {
     }, h('div', { class: 'field' }, h('label', { for: 'email' }, 'Email'), emailEl), pw.el, button, err);
     const go = (mode) => () => { email = emailEl.value.trim(); stepEmail(mode); };
     root.replaceChildren(
-      h('h1', null, 'Sign in'),
+      h('h1', null, door === 'recruiter' ? 'Recruiter sign in' : 'Sign in'),
+      door === 'recruiter' ? h('p', { class: 'muted' }, 'Use your work email. Checking a passport needs no account at all.') : null,
       form,
       h('div', { class: 'links' },
         h('button', { class: 'link', type: 'button', onclick: go('reset') }, 'Forgot password?'),
-        h('button', { class: 'link', type: 'button', onclick: go('signup') }, 'Create an account')),
+        h('button', { class: 'link', type: 'button', onclick: go('signup') }, 'Create an account'),
+        h('a', { class: 'link', href: '/help' }, 'Need help?')),
       h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: next }, 'Not now')));
     focusEl = email ? pw.input : emailEl; // a remembered email skips straight to the password
     focusEl.focus();
@@ -120,7 +123,7 @@ export default async function signin({ query, navigate }) {
         button.disabled = true;
         button.textContent = 'Sending…';
         err.textContent = '';
-        const res = await requestCode(email);
+        const res = await requestCode(email, door);
         const sentJustNow = res.data && res.data.error && res.data.error.code === 'cooldown';
         if (res.ok || sentJustNow) {
           await remember();
@@ -193,7 +196,7 @@ export default async function signin({ query, navigate }) {
     });
     resend.addEventListener('click', async () => {
       resend.disabled = true;
-      const res = await requestCode(email);
+      const res = await requestCode(email, door);
       err.textContent = res.ok ? 'A new code is on its way.' : explain(res);
       tick();
     });

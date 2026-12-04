@@ -7,6 +7,12 @@ const listeners = new Set();
 let outlet = null;
 let token = 0;
 let cleanup = null;
+let guard = null;
+
+// The guard gets the URL and the roles a route allows, and returns a path to send the person to, or null to let them in.
+export function setGuard(fn) {
+  guard = fn;
+}
 
 export function compile(pattern) {
   if (pattern === '*') return { re: /^.*$/, keys: [] };
@@ -31,8 +37,8 @@ export function matchRoute(routes, path) {
   return null;
 }
 
-export function route(pattern, load) {
-  table.push({ pattern, load, ...compile(pattern) });
+export function route(pattern, load, roles = null) {
+  table.push({ pattern, load, roles, ...compile(pattern) });
 }
 
 export function onNavigate(fn) {
@@ -82,6 +88,14 @@ async function render(url, scrollTop) {
   try {
     const hit = matchRoute(table, url.pathname);
     if (!hit) throw new Error('No route for ' + url.pathname);
+    if (hit.route.roles && guard) {
+      const to = await guard(url, hit.route.roles);
+      if (to) {
+        if (mine !== token) return;
+        history.replaceState(null, '', to);
+        return render(new URL(to, location.href), false);
+      }
+    }
     const mod = await hit.route.load();
     view = await mod.default({ params: hit.params, query: url.searchParams, navigate });
   } catch (err) {
