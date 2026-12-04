@@ -15,7 +15,7 @@ export default async function password({ navigate }) {
   const current = user.hasPassword ? passwordField({ id: 'current', label: 'Current password', autocomplete: 'current-password' }) : null;
   const next = passwordField({
     id: 'new', label: user.hasPassword ? 'New password' : 'Password', autocomplete: 'new-password',
-    hint: 'At least 8 characters. A short sentence works well.',
+    hint: 'At least 15 characters. A few ordinary words work well.',
   });
   const err = h('p', { class: 'err', role: 'alert' });
   const button = h('button', { class: 'btn', type: 'submit' }, 'Save password');
