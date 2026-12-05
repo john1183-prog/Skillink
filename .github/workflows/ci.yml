@@ -31,3 +31,13 @@ jobs:
           node-version-file: .nvmrc
       - run: pip install playwright && playwright install --with-deps chromium
       - run: python3 tools/flows.py
+  # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
+  webcrypto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pip install playwright && playwright install --with-deps chromium firefox webkit
+      - run: python3 tools/webcrypto.py chromium firefox webkit
