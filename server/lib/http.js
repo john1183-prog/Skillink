@@ -37,6 +37,21 @@ export async function readJson(req, limit = 100_000) {
   }
 }
 
+// A text body (the staff CSV paste). The type must be text/csv or text/plain, and the size is checked as it arrives.
+export async function readText(req, limit = 1_000_000) {
+  const type = req.headers['content-type'] || '';
+  if (!/^text\/(csv|plain)\b/.test(type)) throw new HttpError(415, 'unsupported_media_type', 'Send the sheet as text/csv.');
+  if (Number(req.headers['content-length']) > limit) throw new HttpError(413, 'too_large', 'That is too large. Split it into smaller pastes.');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new HttpError(413, 'too_large', 'That is too large. Split it into smaller pastes.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 export function parseCookies(header = '') {
   const out = {};
   for (const part of header.split(';')) {

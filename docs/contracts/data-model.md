@@ -71,7 +71,7 @@ CREATE TABLE items (
   ai_assisted INTEGER NOT NULL DEFAULT 0 CHECK (ai_assisted IN (0, 1)),
   review_by INTEGER,                  -- set when the question goes live
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL, stem_hash TEXT,
   CHECK (state IN ('draft', 'in_review', 'retired') OR bank IS NOT NULL),
   CHECK (state != 'live' OR review_by IS NOT NULL)
 )
@@ -387,6 +387,9 @@ CREATE INDEX reports_queue ON reports(state, created_at)
 CREATE INDEX audit_subject ON audit_log(subject_type, subject_id)
 CREATE INDEX audit_actor ON audit_log(actor_id, at)
 CREATE INDEX rate_buckets_reset ON rate_buckets(reset_at)
+CREATE UNIQUE INDEX items_no_duplicates ON items(skill_id, stem_hash) WHERE stem_hash IS NOT NULL AND state != 'retired'
+CREATE INDEX items_review_queue ON items(state, created_at)
+CREATE INDEX items_review_by ON items(state, review_by)
 ```
 
 ## Triggers

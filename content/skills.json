@@ -1,0 +1,7 @@
+[
+  { "id": "python-basics", "name": "Python basics", "summary": "Read and write short Python programs: values, lists, dictionaries, functions and errors.", "importance": 5, "prereqs": [], "paper": 10 },
+  { "id": "sql-basics", "name": "SQL basics", "summary": "Ask questions of a table with SELECT, WHERE, GROUP BY and JOIN.", "importance": 5, "prereqs": [], "paper": 10 },
+  { "id": "statistics", "name": "Statistics for analysis", "summary": "Summarise data with averages, spread and simple probability, and read a result honestly.", "importance": 4, "prereqs": [], "paper": 10 },
+  { "id": "data-viz", "name": "Charts that tell the truth", "summary": "Choose a chart that fits the data and read one without being misled.", "importance": 3, "prereqs": ["statistics"], "paper": 10 },
+  { "id": "ml-basics", "name": "Machine learning basics", "summary": "Know what training, testing and overfitting mean, and when a model is worth using.", "importance": 2, "prereqs": ["python-basics", "statistics"], "paper": 10 }
+]

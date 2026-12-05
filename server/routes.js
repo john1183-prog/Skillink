@@ -4,8 +4,12 @@ import {
   listSessions, needsRehash, normalizeEmail, passwordProblem, revokeSession, rowToUser, staffCooldownLeft, verifyPassword,
 } from './lib/auth.js';
 import { audit } from './lib/audit.js';
+import { staffSession } from './lib/guards.js';
+import { contentReport, decide, importCsv, listItems, reviewNext, sentBackCsv } from './content/items.js';
+import { practicePack, publicCatalog } from './content/practice.js';
+import { loadContent } from './content/load.js';
 import { logError } from './lib/log.js';
-import { HttpError, clientIp, cookieHeader, parseCookies, readJson, sameSiteWrite, sendJson } from './lib/http.js';
+import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
 
 export const COOKIE = 'skillink_sid';
 const MIN = 60 * 1000;
@@ -291,6 +295,54 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(c.res, 200, { accepted, rejected });
     },
 
+
+    // ---- Content (chat 4). Public: the catalogue and the practice bank. Staff: import, review, lists, reports. ----
+    contentCatalog: ({ res }) => sendJson(res, 200, publicCatalog()),
+
+    contentPractice({ res, params }) {
+      if (!loadContent().skills.some((s) => s.id === params.skillId)) throw new HttpError(404, 'unknown_skill', 'There is no such skill.');
+      sendJson(res, 200, practicePack(ctx, params.skillId));
+    },
+
+    async staffImport({ req, res, url, session }) {
+      const { user } = staffSession(session);
+      if (!limiter.allow(`import:user:${user.id}`, 60, HOUR)) throw new HttpError(429, 'rate_limited', 'Too many imports. Try again in a little while.');
+      const result = importCsv(ctx, { text: await readText(req, 1_000_000), author: user, dry: url.searchParams.get('dry') === '1' });
+      if (!result.ok) return sendJson(res, 422, { error: { code: 'row_errors', message: `${result.errors.length}${result.moreErrors ? '+' : ''} problem${result.errors.length === 1 ? '' : 's'} found. Nothing was imported. Fix the rows and paste the whole sheet again.`, errors: result.errors, checked: result.checked } });
+      sendJson(res, 200, { imported: result.imported, checked: result.checked, valid: result.valid, ids: result.ids, errors: [] });
+    },
+
+    staffReviewNext({ res, url, session }) {
+      const { user } = staffSession(session);
+      const skillId = url.searchParams.get('skillId') || undefined;
+      if (skillId && !loadContent().skills.some((s) => s.id === skillId)) throw new HttpError(400, 'unknown_skill', 'There is no such skill.');
+      sendJson(res, 200, reviewNext(ctx, user, skillId));
+    },
+
+    async staffReviewDecide({ req, res, params, session }) {
+      const { user } = staffSession(session);
+      const body = await readJson(req, 16_384);
+      sendJson(res, 200, { item: decide(ctx, { itemId: params.itemId, reviewer: user, decision: body.decision, bank: body.bank, note: body.note }) });
+    },
+
+    staffItems({ res, url, session }) {
+      staffSession(session);
+      const q = url.searchParams;
+      sendJson(res, 200, listItems(ctx, { state: q.get('state') || undefined, skillId: q.get('skillId') || undefined, bank: q.get('bank') || undefined, limit: q.get('limit') || 20, cursor: q.get('cursor') || undefined }));
+    },
+
+    staffItemsMine({ res, session }) {
+      const { user } = staffSession(session);
+      const csv = sentBackCsv(ctx, user.id);
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="sent-back.csv"', 'Cache-Control': 'no-store' });
+      res.end(csv);
+    },
+
+    staffContentReport({ res, session }) {
+      staffSession(session);
+      sendJson(res, 200, contentReport(ctx));
+    },
+
     inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
   };
 
@@ -309,6 +361,14 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/sessions', handlers.sessions],
     ['DELETE', '/api/v1/sessions/:id', handlers.revoke],
     ['POST', '/api/v1/sync', handlers.sync],
+    ['GET', '/api/v1/content/catalog', handlers.contentCatalog],
+    ['GET', '/api/v1/content/practice/:skillId', handlers.contentPractice],
+    ['POST', '/api/v1/staff/import', handlers.staffImport],
+    ['GET', '/api/v1/staff/review/next', handlers.staffReviewNext],
+    ['POST', '/api/v1/staff/review/:itemId', handlers.staffReviewDecide],
+    ['GET', '/api/v1/staff/items', handlers.staffItems],
+    ['GET', '/api/v1/staff/items/mine.csv', handlers.staffItemsMine],
+    ['GET', '/api/v1/staff/content/report', handlers.staffContentReport],
   ].map(([method, path, handler]) => ({ method, path, handler, ...compile(path) }));
   if (config.devInbox && !config.production) table.push({ method: 'GET', path: '/api/dev/inbox', handler: handlers.inbox, ...compile('/api/dev/inbox') });
 
