@@ -84,6 +84,11 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | GET /api/v1/staff/review/next |  |  |  |  | ✓ | ✓ | staff |
 | POST /api/v1/staff/review/:itemId |  |  |  |  | ✓ | ✓ | staff |
 | POST /api/v1/staff/import |  |  |  |  | ✓ | ✓ | staff |
+| GET /api/v1/staff/items |  |  |  |  | ✓ | ✓ | staff |
+| GET /api/v1/staff/items/mine.csv |  |  |  |  | ✓ | ✓ | staff |
+| GET /api/v1/staff/content/report |  |  |  |  | ✓ | ✓ | staff |
+| GET /api/v1/content/catalog | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /api/v1/content/practice/:skillId | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /api/v1/staff/queue |  |  |  |  | ✓ | ✓ | staff |
 | POST /api/v1/staff/queue/:kind/:id/decide |  |  |  |  | ✓ | ✓ | staff |
 | POST /api/v1/staff/badges/:id/revoke |  |  |  |  |  | ✓ | staff |

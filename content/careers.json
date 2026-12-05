@@ -1,0 +1,3 @@
+[
+  { "id": "data-analyst", "name": "Data analyst", "summary": "Turn data into answers that people can act on, in finance, telecoms, retail and public services.", "required": ["python-basics", "sql-basics", "statistics", "data-viz"], "preferred": ["ml-basics"] }
+]

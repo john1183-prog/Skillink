@@ -9,6 +9,7 @@ import { createMailer } from './lib/mail.js';
 import { createApi } from './routes.js';
 import { logError } from './lib/log.js';
 import { SCRYPT } from './lib/auth.js';
+import { expireOverdue } from './content/items.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -51,6 +52,13 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const ctx = { db, secret: config.secret || devSecret(config), now, scrypt };
   const api = createApi({ ctx, config, mailer, limiter });
   const squeezed = new Map();
+
+  // The review-by job (E43): once at start and then hourly, move live questions past their date to overdue.
+  // Failing must never take the server down, so it only logs.
+  const runExpiry = () => { try { expireOverdue(ctx); } catch (err) { logError('expiry', err); } };
+  runExpiry();
+  const expiryTimer = setInterval(runExpiry, 60 * 60 * 1000);
+  expiryTimer.unref();
 
   async function sendFile(req, res, file, info, extra = {}) {
     const ext = extname(file);
@@ -128,7 +136,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, mailer, routes: api.routes, close: () => db.close() };
+  return { handler, db, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); db.close(); } };
 }
 
 // Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).

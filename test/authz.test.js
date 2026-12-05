@@ -41,7 +41,8 @@ for (const ep of ENDPOINTS) {
       s = await boot();
       try {
         s.app.db.prepare('INSERT INTO users (id, email, created_at, last_seen_at, role) VALUES (?, ?, 1, 1, ?)').run(role, `${role}@example.com`, role);
-        const cookie = `skillink_sid=${createSession({ db: s.app.db, now: Date.now }, role, 'test').token}`;
+        // Staff accounts get a session from the staff door, the only kind staff endpoints accept (E25).
+        const cookie = `skillink_sid=${createSession({ db: s.app.db, now: Date.now }, role, 'test', ['reviewer', 'admin'].includes(role) ? 'staff' : 'code').token}`;
         const { status, body } = await call(s, cookie);
         const allowed = rolesOf(ep).includes(role === 'recruiter' ? 'recruiter' : role);
         if (allowed) assert.ok(!['unauthorized', 'forbidden_role'].includes(body.error?.code), `${role} may call this, got ${status} ${body.error?.code}`);

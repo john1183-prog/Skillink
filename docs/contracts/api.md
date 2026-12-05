@@ -515,31 +515,76 @@ Response: 201 { id }. Emails the candidate. Their address is never returned.
 Errors: `bad_invite 400`, `invite_limit 429`
 
 ### GET /api/v1/staff/review/next
-Who: staff (reviewer, admin). Ownership: staff. Planned for chat 4.
+Who: staff (reviewer, admin). Ownership: staff. Built.
 
 Request: `?skillId`
 
-Response: 200 { item } or { item: null }. Never a question the reviewer wrote.
+Response: 200 { item, remaining } or { item: null, remaining: 0 }. The item has its answer key, history of earlier decisions and the state it is in. Never a question the reviewer wrote. Reported questions come first, then overdue, then new ones.
 
-Errors: only the common ones
+Errors: `unknown_skill 400`
 
 ### POST /api/v1/staff/review/:itemId
-Who: staff (reviewer, admin). Ownership: staff. Planned for chat 4.
+Who: staff (reviewer, admin). Ownership: staff. Built.
 
 Request: `{ decision: "approve" | "needs_change" | "retire", bank?: "practice" | "exam", note }`
 
-Response: 200 { item: { id, state, bank? } }
+Response: 200 { item: { id, state, bank, reviewBy } }. Approving makes the question live at once (E42) with a review-by date: 12 months for practice, 6 for exam (E44). needs_change sends it back to draft. A reviewed question can be approved, sent back or retired; a live one can only be retired.
 
-Errors: `note_required 400`, `bank_required 400`, `reviewer_is_author 403`, `bad_transition 409`
+Errors: `note_required 400`, `bank_required 400`, `bad_decision 400`, `reviewer_is_author 403`, `not_found 404`, `bad_transition 409`
 
 ### POST /api/v1/staff/import
-Who: staff (reviewer, admin). Ownership: staff. Planned for chat 4.
+Who: staff (reviewer, admin). Ownership: staff. Built.
 
-Request: `text/csv body, up to 1 MB`
+Request: `text/csv body, up to 1 MB; ?dry=1 checks without saving`
 
-Response: 200 { imported, errors: [{ row, field, message }] }. Nothing is imported while any row has an error.
+Response: 200 { imported, checked, valid?, ids } or 422 { error: { code: "row_errors", errors: [{ row, field, message }], checked } }. Nothing is imported while any row has an error (E41). Rows may be comma or tab separated.
 
-Errors: `bad_csv 400`, `row_errors 422`
+Errors: `bad_csv 400`, `row_errors 422`, `too_large 413`, `unsupported_media_type 415`, `rate_limited 429`
+
+### GET /api/v1/staff/items
+Who: staff (reviewer, admin). Ownership: staff. Built.
+
+Request: `?state, skillId, bank, limit, cursor`
+
+Response: 200 { items: [{ id, state, skillId, kind, bank, difficulty, stem, reviewBy, aiAssisted, createdAt }], next }
+
+Errors: `bad_cursor 400`
+
+### GET /api/v1/staff/items/mine.csv
+Who: staff (reviewer, admin). Ownership: staff. Built.
+
+Request: none
+
+Response: 200 text/csv: the caller’s own questions that were sent back, with the reviewer’s note, ready to fix and paste again. Cells that a spreadsheet could read as a formula start with an apostrophe.
+
+Errors: only the common ones
+
+### GET /api/v1/staff/content/report
+Who: staff (reviewer, admin). Ownership: staff. Built.
+
+Request: none
+
+Response: 200 { at, rule, ready, skills: [{ skillId, name, paper, need, floor, liveExam, status: "ok" | "floor" | "short", shortBy, proposedExam, livePractice, waiting, overdue }] }. Items per skill against the 4-times rule.
+
+Errors: only the common ones
+
+### GET /api/v1/content/catalog
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 { skills: [{ id, name, summary, importance, prereqs, paper }], careers: [{ id, name, summary, required, preferred }] }. Careers and skills only; never a question.
+
+Errors: only the common ones
+
+### GET /api/v1/content/practice/:skillId
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 { skillId, items: [{ id, kind, difficulty, stem, code?, options?, lines?, params?, answer data, why, sources }] }. The practice bank only, answers included on purpose. Exam questions never appear here.
+
+Errors: `unknown_skill 404`
 
 ### GET /api/v1/staff/queue
 Who: staff (reviewer, admin). Ownership: staff. Planned for chat 10.
