@@ -10,6 +10,7 @@ const TABS = [
   ['/passport', 'Passport', svg('<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9.5" cy="11" r="2"/><path d="M14 10h4M14 13h4M7 16h5"/>')],
 ];
 
+// Staff have no tab bar yet: their tools get a side menu with the review screens (chat 4). A bar with nothing in it stays hidden.
 const RECRUITER_TABS = [
   ['/hire', 'Check', svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')],
   ['/settings', 'Account', svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>')],
@@ -27,10 +28,11 @@ export function mountTabbar(nav) {
     }
   };
   const paint = () => {
-    const next = store.get().user?.role === 'recruiter' ? 'recruiter' : 'student';
+    const role = store.get().user?.role;
+    const next = role === 'recruiter' ? 'recruiter' : role === 'reviewer' || role === 'admin' ? 'staff' : 'student';
     if (next === kind) return;
     kind = next;
-    links = (next === 'recruiter' ? RECRUITER_TABS : TABS).map(([href, label, icon]) => h('a', { href }, fromHTML(icon), label));
+    links = (next === 'recruiter' ? RECRUITER_TABS : next === 'staff' ? [] : TABS).map(([href, label, icon]) => h('a', { href }, fromHTML(icon), label));
     nav.replaceChildren(...links);
     mark(location.pathname);
   };

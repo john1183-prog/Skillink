@@ -62,8 +62,8 @@ export const ENDPOINTS = [
   E('sessions.list', 'GET', '/api/v1/sessions', 'user', 'self', 2, true, '', '200 { sessions: [{ id, device, createdAt, lastSeenAt, current }] }'),
   E('sessions.revoke', 'DELETE', '/api/v1/sessions/:id', 'user', 'owner', 2, true, '', '200 { ok }'),
   E('sync.push', 'POST', '/api/v1/sync', 'candidate', 'self', 2, true, '{ items: [{ id, type, payload, at }] }, up to 100', '200 { accepted: [id], rejected: [id] }', ['bad_items 400']),
-  E('staff.login', 'POST', '/api/v1/staff/login', 'public', 'none', 10, false, '{ email, password }', '200 { ok, step: "code" }. Emails a code. The answer never says whether the account is staff.', ['invalid_credentials 401', 'too_many_attempts 429', 'mail_failed 502']),
-  E('staff.verify', 'POST', '/api/v1/staff/verify', 'public', 'none', 10, false, '{ email, code }', '200 { ok, user }. Starts a session marked as staff; staff endpoints refuse any other kind of session.', ['invalid_code 400', 'expired 410']),
+  E('staff.login', 'POST', '/api/v1/staff/login', 'public', 'none', 10, true, '{ email, password }', '200 { ok, step: "code" }. Emails a code. The answer never says whether the account is staff.', ['invalid_credentials 401', 'too_many_attempts 429', 'cooldown 429', 'mail_failed 502']),
+  E('staff.verify', 'POST', '/api/v1/staff/verify', 'public', 'none', 10, true, '{ email, code }', '200 { ok, user }. Starts a session marked as staff that ends after 12 hours and is never renewed; staff endpoints refuse any other kind of session. A wrong, expired, used or never-issued code, and an email that is not staff, are all the same `invalid_code`.', ['invalid_code 400']),
   E('events.count', 'POST', '/api/v1/events', 'public', 'none', 13, false, '{ name: one of the E18 names, browser?: family }', '204. Counted by day, name and browser family. No user id, no cookie, no address.', ['bad_event 400']),
   // Exams
   E('skills.eligibility', 'GET', '/api/v1/skills/:skillId/eligibility', 'candidate', 'self', 5, false, '', '200 { eligible, reason?: "attempt_running" | "cap_reached" | "bank_exhausted", unlocksAt?, attemptsLeft, attemptId? }', ['unknown_skill 404']),

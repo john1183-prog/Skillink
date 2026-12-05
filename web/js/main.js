@@ -1,14 +1,15 @@
-import { route, setGuard, start, onNavigate } from './core/router.js';
+import { route, setGuard, start, onNavigate, navigate } from './core/router.js';
 import { store } from './core/state.js';
 import { initEffects } from './core/effects.js';
 import { initPwa, applyUpdate } from './core/pwa.js';
-import { landingFor, loadUser, userReady } from './core/auth.js';
+import { loadUser, userReady } from './core/auth.js';
+import { STAFF_ROLES, STUDENT_ROLES, guardTarget, landingFor } from './shared/roles.js';
 import { flush } from './core/sync.js';
 import { mountTabbar } from './ui/tabbar.js';
 import { toast } from './ui/toast.js';
 
 // Screens load on demand. The service worker precaches all of them, so they also work offline.
-const STUDENT = ['guest', 'candidate']; // a recruiter is sent to their own workspace
+const STUDENT = STUDENT_ROLES; // a recruiter or staff member is sent to their own workspace
 route('/', () => import('./features/home.js'), STUDENT);
 route('/learn', () => import('./features/learn.js'), STUDENT);
 route('/exams', () => import('./features/exams.js'), STUDENT);
@@ -16,6 +17,9 @@ route('/exams/practice/:id', () => import('./features/practice.js'), STUDENT);
 route('/passport', () => import('./features/passport.js'), STUDENT);
 route('/hire', () => import('./features/hire.js'), ['recruiter']);
 route('/hire/signin', () => import('./features/hire-signin.js'));
+// The hidden staff door. Nothing links to it. Staff screens never touch the device's stored account.
+route('/staff', () => import('./features/staff-signin.js'));
+route('/staff/home', () => import('./features/staff-home.js'), STAFF_ROLES);
 route('/help', () => import('./features/help.js'));
 route('/settings', () => import('./features/settings.js'));
 route('/signin', () => import('./features/signin.js'));
@@ -24,18 +28,23 @@ route('/password', () => import('./features/password.js'));
 route('*', () => import('./features/notfound.js'));
 
 // Who may open a screen. A guest is sent to the right sign-in with a way back; the wrong kind of account goes home.
+// Staff are never remembered on the device, so a staff screen waits for the server's answer about who is signed in.
+const loaded = loadUser();
+// A staff session is not remembered on the device, so a full page load of any other screen starts as a guest.
+// When the server says who is signed in, staff are moved to their desk.
+loaded.then(() => {
+  const user = store.get().user;
+  if (user && STAFF_ROLES.includes(user.role) && !location.pathname.startsWith('/staff')) navigate(landingFor(user), { replace: true });
+});
 setGuard(async (url, roles) => {
   await userReady;
-  const user = store.get().user;
-  if (roles.includes(user ? user.role : 'guest')) return null;
-  if (!user) return (url.pathname.startsWith('/hire') ? '/hire/signin' : '/signin') + '?next=' + encodeURIComponent(url.pathname + url.search);
-  return landingFor(user);
+  if (url.pathname.startsWith('/staff') && !store.get().user) await loaded;
+  return guardTarget(url, roles, store.get().user);
 });
 
 mountTabbar(document.getElementById('tabbar'));
 initEffects();
 initPwa();
-loadUser();
 
 window.addEventListener('online', () => {
   store.set({ online: true });

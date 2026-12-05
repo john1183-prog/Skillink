@@ -137,22 +137,22 @@ Response: 200 { accepted: [id], rejected: [id] }
 Errors: `bad_items 400`
 
 ### POST /api/v1/staff/login
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 10.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
 Request: `{ email, password }`
 
 Response: 200 { ok, step: "code" }. Emails a code. The answer never says whether the account is staff.
 
-Errors: `invalid_credentials 401`, `too_many_attempts 429`, `mail_failed 502`
+Errors: `invalid_credentials 401`, `too_many_attempts 429`, `cooldown 429`, `mail_failed 502`
 
 ### POST /api/v1/staff/verify
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 10.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
 Request: `{ email, code }`
 
-Response: 200 { ok, user }. Starts a session marked as staff; staff endpoints refuse any other kind of session.
+Response: 200 { ok, user }. Starts a session marked as staff that ends after 12 hours and is never renewed; staff endpoints refuse any other kind of session. A wrong, expired, used or never-issued code, and an email that is not staff, are all the same `invalid_code`.
 
-Errors: `invalid_code 400`, `expired 410`
+Errors: `invalid_code 400`
 
 ### POST /api/v1/events
 Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 13.

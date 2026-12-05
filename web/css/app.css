@@ -133,6 +133,7 @@ math { margin: 14px 0 18px; font-size: 24px; }
 /* Forms and account screens */
 .sub { font-size: 18px; margin-top: 24px; }
 .auth { padding-top: 28px; }
+.sheet > p + p { margin-top: 12px; }
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 20px; font-size: 14px; font-weight: 500; }
 .field input, .field select, .code {
   width: 100%; min-height: var(--tap); padding: 0 14px; border: 1px solid #c9c2ab; border-radius: var(--r-ctl);
