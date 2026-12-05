@@ -1,14 +1,16 @@
 """Browser flows for the two doors, run with a real Chromium against a local server.
 Usage: python3 tools/flows.py   (needs: pip install playwright; playwright install chromium)
 Screenshots go to /tmp/flows. Exits 1 if any flow fails."""
-import json, os, re, subprocess, sys, time, urllib.request
+import json, os, re, shutil, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
 PORT = 18123
 BASE = f'http://127.0.0.1:{PORT}'
 OUT = '/tmp/flows'
 os.makedirs(OUT, exist_ok=True)
-env = {**os.environ, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
+DATA = '/tmp/flows-data'
+shutil.rmtree(DATA, ignore_errors=True)
+env = {**os.environ, 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
 server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)
 failures = []
@@ -110,6 +112,77 @@ try:
             for path in ('/hire/signin', '/help'):
                 pg.goto(BASE + path); pg.wait_for_selector('h1')
                 check(f'{path} fits at {w}px', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            c.close()
+
+        # 8. the hidden staff door
+        made = subprocess.run(['node', 'scripts/make-staff.js', 'desk@example.com', 'admin'], env=env, capture_output=True, text=True)
+        staff_pw = re.search(r'^Password: (\S+)$', made.stdout, re.M).group(1)
+        def idb_user(pg):
+            return pg.evaluate("""() => new Promise((res) => { const r = indexedDB.open('skillink'); r.onerror = () => res('nodb');
+              r.onsuccess = () => { const db = r.result; if (![...db.objectStoreNames].includes('kv')) return res('nostore');
+                const g = db.transaction('kv').objectStore('kv').get('user'); g.onsuccess = () => res(g.result === undefined ? 'none' : 'stored'); }; })""")
+        c = ctx(); pg = c.new_page()
+        pg.goto(BASE + '/staff/home'); pg.wait_for_selector('h1')
+        check('guest at a staff screen goes to the staff door, with a way back', pg.url == BASE + '/staff?next=%2Fstaff%2Fhome', pg.url)
+        check('the staff door has no tab bar', not pg.locator('#tabbar').is_visible())
+        check('the staff door asks not to be indexed', pg.locator('meta[name=robots]').get_attribute('content').startswith('noindex'))
+        pg.screenshot(path=f'{OUT}/staff-door.png')
+        # a staff password at a public door is just a wrong password
+        pg.goto(BASE + '/signin'); pg.wait_for_selector('h1')
+        pg.get_by_label('Email').fill('desk@example.com'); pg.locator('#password').fill(staff_pw)
+        pg.get_by_role('button', name='Sign in').click(); pg.wait_for_timeout(800)
+        check('a staff password at the public door is refused like any wrong one', 'Email or password is not right' in pg.locator('.err').inner_text())
+        # wrong password at the staff door
+        pg.goto(BASE + '/staff'); pg.wait_for_selector('h1')
+        pg.get_by_label('Email').fill('desk@example.com'); pg.locator('#password').fill('not the right one at all')
+        pg.get_by_role('button', name='Continue').click(); pg.wait_for_timeout(800)
+        check('wrong staff password says so and stays on the door', 'Email or password is not right' in pg.locator('.err').inner_text() and pg.url.endswith('/staff'))
+        # the real thing: password, then code
+        pg.locator('#password').fill(staff_pw)
+        pg.get_by_role('button', name='Continue').click()
+        pg.locator('input[autocomplete="one-time-code"]').wait_for()
+        pg.screenshot(path=f'{OUT}/staff-code.png')
+        pg.locator('input[autocomplete="one-time-code"]').fill('000000'); pg.wait_for_timeout(800)
+        check('a wrong staff code is refused', 'not right' in pg.locator('.err').inner_text())
+        pg.locator('input[autocomplete="one-time-code"]').fill(last_code('desk@example.com'))
+        pg.wait_for_function('() => location.pathname === "/staff/home"', timeout=8000)
+        pg.wait_for_selector('h1')
+        check('staff land on the staff desk', pg.locator('h1').inner_text() == 'Staff desk')
+        check('the staff desk has no tab bar', not pg.locator('#tabbar').is_visible())
+        check('staff identity is not written to the device', idb_user(pg) in ('none', 'nostore', 'nodb'), idb_user(pg))
+        pg.screenshot(path=f'{OUT}/staff-home.png')
+        # a reload keeps the session, and student screens send staff back to their desk instead of looping
+        pg.reload(); pg.wait_for_selector('h1')
+        check('a reload stays signed in at the staff desk', pg.url == BASE + '/staff/home' and pg.locator('h1').inner_text() == 'Staff desk', pg.url)
+        for path in ('/', '/learn', '/hire', '/passport'):
+            pg.goto(BASE + path); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
+            check(f'staff at {path} are sent to the staff desk', pg.url == BASE + '/staff/home', pg.url)
+        pg.goto(BASE + '/staff'); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
+        check('staff at the door are taken to the desk', pg.url == BASE + '/staff/home', pg.url)
+        pg.get_by_role('button', name='Sign out').click(); pg.wait_for_function('() => location.pathname === "/staff"', timeout=8000)
+        pg.goto(BASE + '/staff/home'); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
+        check('after sign-out the staff desk is closed again', pg.url.startswith(BASE + '/staff?next='), pg.url)
+        c.close()
+        # a candidate cannot open the staff desk
+        c = ctx(); pg = c.new_page()
+        sign_in(pg, '/signin', 'student2@example.com')
+        pg.goto(BASE + '/staff/home'); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
+        check('a candidate at the staff desk is sent home', pg.url == BASE + '/', pg.url)
+        c.close()
+        # eight widths, no sideways scroll, for the three staff screens (signed out, code step, desk)
+        for w in (320, 390, 768, 1024, 1280, 1440, 1920, 2560):
+            c = b.new_context(viewport={'width': w, 'height': 900}); pg = c.new_page()
+            pg.goto(BASE + '/staff'); pg.wait_for_selector('h1')
+            check(f'/staff fits at {w}px', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            pg.screenshot(path=f'{OUT}/w{w}-door.png')
+            pg.get_by_label('Email').fill('desk@example.com'); pg.locator('#password').fill(staff_pw)
+            pg.get_by_role('button', name='Continue').click(); pg.locator('input[autocomplete="one-time-code"]').wait_for()
+            check(f'staff code step fits at {w}px', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            pg.screenshot(path=f'{OUT}/w{w}-code.png')
+            pg.locator('input[autocomplete="one-time-code"]').fill(last_code('desk@example.com'))
+            pg.wait_for_function('() => location.pathname === "/staff/home"', timeout=8000); pg.wait_for_selector('h1')
+            check(f'staff desk fits at {w}px', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            pg.screenshot(path=f'{OUT}/w{w}-desk.png')
             c.close()
         b.close()
 finally:

@@ -52,10 +52,10 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const api = createApi({ ctx, config, mailer, limiter });
   const squeezed = new Map();
 
-  async function sendFile(req, res, file, info) {
+  async function sendFile(req, res, file, info, extra = {}) {
     const ext = extname(file);
     const etag = `W/"${info.size}-${Math.floor(info.mtimeMs)}"`;
-    const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag, ...SECURITY_HEADERS };
+    const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag, ...SECURITY_HEADERS, ...extra };
     if (req.headers['if-none-match'] === etag) {
       res.writeHead(304, headers);
       return res.end();
@@ -111,7 +111,9 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
       res.writeHead(404);
       return res.end('Not found');
     }
-    return sendFile(req, res, shell, info);
+    // The hidden staff door asks search engines to leave it out of their listings.
+    const hidden = /^\/staff(\/|$)/.test(url.pathname) ? { 'X-Robots-Tag': 'noindex, nofollow' } : {};
+    return sendFile(req, res, shell, info, hidden);
   }
 
   async function handler(req, res) {

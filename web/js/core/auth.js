@@ -2,6 +2,10 @@ import { api } from './api.js';
 import { clear, del, kvGet, kvSet } from './db.js';
 import { flush } from './sync.js';
 import { store } from './state.js';
+import { STAFF_ROLES, landingFor } from '../shared/roles.js';
+
+export { landingFor };
+const isStaff = (user) => Boolean(user && STAFF_ROLES.includes(user.role));
 
 const hasProfile = (p) => Boolean(p && (p.name || p.institution || p.level));
 
@@ -14,7 +18,19 @@ async function setUser(user) {
   }
 }
 
+// Staff identity is never written to the device (E29): shared computers, and a 12-hour session. A stale remembered
+// account from someone else is cleared when staff sign in.
+async function rememberStaff(user) {
+  store.set({ user });
+  try {
+    await del('kv', 'user');
+  } catch {
+    /* nothing to clear */
+  }
+}
+
 async function remember(user) {
+  if (isStaff(user)) return rememberStaff(user);
   await setUser(user);
   await reconcileProfile(user);
 }
@@ -92,8 +108,14 @@ export async function changePassword(password, currentPassword) {
 
 export const requestCode = (email, door = 'student') => api('/api/v1/auth/request', { method: 'POST', body: { email, door } });
 
-// Where an account lands after signing in: recruiters in their workspace, everyone else on Home.
-export const landingFor = (user) => (user && user.role === 'recruiter' ? '/hire' : '/');
+// The hidden staff door: a password, then an emailed code. Only the code step signs anyone in.
+export const staffPassword = (email, password) => api('/api/v1/staff/login', { method: 'POST', body: { email, password } });
+
+export async function staffCode(email, code) {
+  const res = await api('/api/v1/staff/verify', { method: 'POST', body: { email, code } });
+  if (res.ok) await rememberStaff(res.data.user);
+  return res;
+}
 
 export async function verifyCode(email, code) {
   const res = await api('/api/v1/auth/verify', { method: 'POST', body: { email, code } });

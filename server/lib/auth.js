@@ -7,6 +7,8 @@ export const CODE_TTL_MS = 10 * 60 * 1000;
 export const RESEND_AFTER_MS = 30 * 1000;
 export const MAX_CODE_ATTEMPTS = 5;
 export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+// A staff session is short and is never renewed: staff sign in again each working day (E29).
+export const STAFF_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 // Password hashing: scrypt (built into Node, so no dependency), a random salt per password, and a
@@ -127,6 +129,51 @@ export function dropCode({ db }, email) {
   db.prepare('DELETE FROM login_codes WHERE email = ?').run(email);
 }
 
+// The staff door's code (E25). One live code per staff account, kept apart from the public sign-in codes.
+const staffHmac = (secret, email, code) => createHmac('sha256', secret).update(`staff\n${email}\n${code}`).digest('hex');
+
+// Seconds until another staff code may be sent for this account (0 when allowed now).
+export function staffCooldownLeft({ db, now }, userId) {
+  const row = db.prepare('SELECT sent_at FROM staff_codes WHERE user_id = ?').get(userId);
+  const left = row ? RESEND_AFTER_MS - (now() - row.sent_at) : 0;
+  return left > 0 ? Math.ceil(left / 1000) : 0;
+}
+
+export function issueStaffCode({ db, secret, now }, userId, email) {
+  const t = now();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  db.prepare(
+    `INSERT INTO staff_codes (user_id, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?)
+     ON CONFLICT(user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = excluded.sent_at`,
+  ).run(userId, staffHmac(secret, email, code), t + CODE_TTL_MS, t);
+  return code;
+}
+
+export function dropStaffCode({ db }, userId) {
+  db.prepare('DELETE FROM staff_codes WHERE user_id = ?').run(userId);
+}
+
+// True or false and nothing else: a missing code, an expired one and a wrong one are the same answer.
+// `userId` is null for an email that is not a staff account; the same work is still done.
+export function checkStaffCode({ db, secret, now }, userId, email, code) {
+  const row = userId ? db.prepare('SELECT * FROM staff_codes WHERE user_id = ?').get(userId) : null;
+  const given = Buffer.from(staffHmac(secret, email, code));
+  const wanted = Buffer.from(row ? row.code_hash : staffHmac(secret, email, 'none'));
+  const match = given.length === wanted.length && timingSafeEqual(given, wanted);
+  if (!row) return false;
+  if (now() > row.expires_at) {
+    dropStaffCode({ db }, userId);
+    return false;
+  }
+  if (match) {
+    dropStaffCode({ db }, userId);
+    return true;
+  }
+  if (row.attempts + 1 >= MAX_CODE_ATTEMPTS) dropStaffCode({ db }, userId);
+  else db.prepare('UPDATE staff_codes SET attempts = ? WHERE user_id = ?').run(row.attempts + 1, userId);
+  return false;
+}
+
 // Returns { ok: true } or { ok: false, reason: 'invalid' | 'expired' | 'none', attemptsLeft? }.
 export function checkCode({ db, secret, now }, email, code) {
   const row = db.prepare('SELECT * FROM login_codes WHERE email = ?').get(email);
@@ -164,10 +211,11 @@ export function findOrCreateUser({ db, now }, email, role = 'candidate') {
 export function createSession({ db, now }, userId, userAgent, via = 'code') {
   const token = randomBytes(32).toString('base64url');
   const t = now();
+  const ttl = via === 'staff' ? STAFF_SESSION_TTL_MS : SESSION_TTL_MS;
   db.prepare(
     'INSERT INTO sessions (id, user_id, created_at, last_seen_at, expires_at, user_agent, via) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).run(sha256(token), userId, t, t, t + SESSION_TTL_MS, String(userAgent || '').slice(0, 200), via);
-  return { token, expiresAt: t + SESSION_TTL_MS };
+  ).run(sha256(token), userId, t, t, t + ttl, String(userAgent || '').slice(0, 200), via);
+  return { token, expiresAt: t + ttl };
 }
 
 // Looks up the session behind a cookie token. Active sessions are renewed at most once a day.
@@ -184,7 +232,7 @@ export function getSession({ db, now }, token) {
     db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
     return null;
   }
-  if (t - row.session_seen > DAY) {
+  if (row.via !== 'staff' && t - row.session_seen > DAY) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(t, t + SESSION_TTL_MS, id);
     db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(t, row.id);
   }

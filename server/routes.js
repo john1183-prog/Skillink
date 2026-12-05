@@ -1,8 +1,9 @@
 import {
-  CODE_TTL_MS, RESEND_AFTER_MS, SESSION_TTL_MS, checkCode, cooldownLeft, createSession, deleteSession, deleteUser, dropCode,
-  findOrCreateUser, getSession, hashPassword, issueCode, listSessions, needsRehash, normalizeEmail, passwordProblem,
-  revokeSession, rowToUser, verifyPassword,
+  CODE_TTL_MS, RESEND_AFTER_MS, SESSION_TTL_MS, STAFF_SESSION_TTL_MS, checkCode, checkStaffCode, cooldownLeft, createSession,
+  deleteSession, deleteUser, dropCode, dropStaffCode, findOrCreateUser, getSession, hashPassword, issueCode, issueStaffCode,
+  listSessions, needsRehash, normalizeEmail, passwordProblem, revokeSession, rowToUser, staffCooldownLeft, verifyPassword,
 } from './lib/auth.js';
+import { audit } from './lib/audit.js';
 import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, sameSiteWrite, sendJson } from './lib/http.js';
 
@@ -34,6 +35,7 @@ const compile = (path) => {
 export function createApi({ ctx, config, mailer, limiter }) {
   const secure = config.secureCookies;
   const sessionCookie = (token) => cookieHeader(COOKIE, token, { maxAge: SESSION_TTL_MS / 1000, secure });
+  const staffCookie = (token) => cookieHeader(COOKIE, token, { maxAge: STAFF_SESSION_TTL_MS / 1000, secure });
   const clearCookie = () => cookieHeader(COOKIE, '', { maxAge: 0, secure });
   const need = (c) => {
     if (!c.session) throw new HttpError(401, 'unauthorized', 'Sign in first.');
@@ -127,6 +129,64 @@ export function createApi({ ctx, config, mailer, limiter }) {
       ctx.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(ctx.now(), row.id);
       const { token } = createSession(ctx, row.id, req.headers['user-agent'], 'password');
       sendJson(res, 200, { ok: true, isNew: false, user: publicUser(rowToUser(row)) }, { 'Set-Cookie': sessionCookie(token) });
+    },
+
+    // The hidden staff door, step one (E25): a staff password. Every failure is the same answer, whether the email is
+    // unknown, belongs to an ordinary account, has no password, or the password is wrong. Only a correct staff
+    // password emails a code, so the password step is what the code step checks for.
+    async staffLogin({ req, res }) {
+      const body = await readJson(req, 4096);
+      const email = normalizeEmail(body.email);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const emailKey = `staff:email:${email}`;
+      const ipKey = `staff:ip:${clientIp(req, config)}`;
+      // Stricter than the public door, and it counts unknown emails too so the lock reveals nothing.
+      if (!limiter.check(ipKey, 20) || (email && !limiter.check(emailKey, 5))) {
+        throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
+      }
+      const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
+      const usable = password.length > 0 && password.length <= 128;
+      const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row) && STAFF.has(row.role);
+      if (!ok) {
+        limiter.record(ipKey, 15 * MIN);
+        if (email) limiter.record(emailKey, 15 * MIN);
+        throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
+      }
+      const wait = staffCooldownLeft(ctx, row.id);
+      if (wait) throw new HttpError(429, 'cooldown', `Wait ${wait} seconds before asking again.`, { retryAfter: wait });
+      const code = issueStaffCode(ctx, row.id, email);
+      try {
+        await mailer.send({
+          to: email,
+          subject: `Your Skillink staff code: ${code}`,
+          text: `Your Skillink staff sign-in code is ${code}.\n\nIt expires in 10 minutes. If you did not just enter your password, tell the team: someone else may know it.`,
+        });
+      } catch (err) {
+        dropStaffCode(ctx, row.id);
+        logError('mail', err);
+        throw new HttpError(502, 'mail_failed', 'We could not send the email. Try again in a moment.');
+      }
+      limiter.reset(emailKey);
+      sendJson(res, 200, { ok: true, step: 'code' });
+    },
+
+    // Step two: the emailed code. It starts a short session marked as staff.
+    async staffVerify({ req, res }) {
+      const body = await readJson(req, 4096);
+      const email = normalizeEmail(body.email);
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!limiter.allow(`staffverify:ip:${clientIp(req, config)}`, 60, 10 * MIN)) {
+        throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a few minutes.');
+      }
+      const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
+      const staff = row && STAFF.has(row.role) ? row : null;
+      const shaped = Boolean(email) && /^\d{6}$/.test(code);
+      const ok = checkStaffCode(ctx, staff && shaped ? staff.id : null, email || '', shaped ? code : '000000') && shaped && Boolean(staff);
+      if (!ok) throw new HttpError(400, 'invalid_code', 'That code is not right, or it has expired. Go back and enter your password again.');
+      ctx.db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(ctx.now(), staff.id);
+      const { token } = createSession(ctx, staff.id, req.headers['user-agent'], 'staff');
+      audit(ctx, { actorId: staff.id, actorRole: staff.role, action: 'staff.sign_in', subjectType: 'user', subjectId: staff.id });
+      sendJson(res, 200, { ok: true, user: publicUser(rowToUser(staff)) }, { 'Set-Cookie': staffCookie(token) });
     },
 
     // Sets or changes the password. Allowed without the current one only for a first password, or
@@ -240,6 +300,8 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/auth/verify', handlers.authVerify],
     ['POST', '/api/v1/auth/login', handlers.login],
     ['POST', '/api/v1/auth/logout', handlers.logout],
+    ['POST', '/api/v1/staff/login', handlers.staffLogin],
+    ['POST', '/api/v1/staff/verify', handlers.staffVerify],
     ['GET', '/api/v1/me', handlers.me],
     ['PATCH', '/api/v1/me', handlers.patchMe],
     ['POST', '/api/v1/me/password', handlers.setPassword],
