@@ -10,6 +10,7 @@ import { createApi } from './routes.js';
 import { logError } from './lib/log.js';
 import { SCRYPT } from './lib/auth.js';
 import { expireOverdue } from './content/items.js';
+import { closeExpiredAttempts } from './exam/engine.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -59,6 +60,12 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   runExpiry();
   const expiryTimer = setInterval(runExpiry, 60 * 60 * 1000);
   expiryTimer.unref();
+  // Attempts past their deadline and grace window are closed and marked by the server even if the candidate never comes back,
+  // and once at start, so a restart after a crash finishes anything that ran out while the server was down (E54).
+  const runClosing = () => { try { closeExpiredAttempts(ctx); } catch (err) { logError('closing', err); } };
+  runClosing();
+  const closingTimer = setInterval(runClosing, 60 * 1000);
+  closingTimer.unref();
 
   async function sendFile(req, res, file, info, extra = {}) {
     const ext = extname(file);
@@ -136,7 +143,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); db.close(); } };
+  return { handler, db, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); db.close(); } };
 }
 
 // Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).

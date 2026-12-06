@@ -7,6 +7,7 @@ import { CsvError, parseCsv, restore, toCsv } from '../lib/csv.js';
 import { HttpError } from '../lib/http.js';
 import { COLUMNS, REQUIRED_COLUMNS, validateRow } from './schema.js';
 import { loadContent } from './load.js';
+import { bumpVersion } from './bank-version.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 // How long an approved question stays live before a person must look at it again. Exam questions drift faster (E44).
@@ -124,12 +125,14 @@ export function decide(ctx, { itemId, reviewer, decision, bank, note }) {
       if (!finalBank) throw new HttpError(400, 'bank_required', 'Choose the practice or the exam bank.');
       next = 'live';
       reviewBy = t + REVIEW_DAYS[finalBank] * DAY;
-      db.prepare("UPDATE items SET state = 'live', bank = ?, review_by = ?, updated_at = ? WHERE id = ?").run(finalBank, reviewBy, t, itemId);
+      const version = finalBank === 'exam' ? bumpVersion(ctx, row.skill_id) : null; // the pool changes, so its version moves (E49)
+      db.prepare("UPDATE items SET state = 'live', bank = ?, review_by = ?, bank_version = ?, updated_at = ? WHERE id = ?").run(finalBank, reviewBy, version, t, itemId);
     } else if (decision === 'needs_change') {
       next = 'draft';
       db.prepare("UPDATE items SET state = 'draft', review_by = NULL, updated_at = ? WHERE id = ?").run(t, itemId);
     } else {
       next = 'retired';
+      if (row.state === 'live' && row.bank === 'exam') bumpVersion(ctx, row.skill_id);
       db.prepare("UPDATE items SET state = 'retired', updated_at = ? WHERE id = ?").run(t, itemId);
     }
     db.prepare('INSERT INTO item_reviews (id, item_id, reviewer_id, decision, note, at) VALUES (?, ?, ?, ?, ?, ?)').run(newId(), itemId, reviewer.id, decision, text, t);
@@ -148,10 +151,11 @@ export function decide(ctx, { itemId, reviewer, decision, bank, note }) {
 export function expireOverdue(ctx) {
   const { db, now } = ctx;
   const t = now();
-  const rows = db.prepare("SELECT id FROM items WHERE state = 'live' AND review_by IS NOT NULL AND review_by <= ?").all(t);
+  const rows = db.prepare("SELECT id, skill_id, bank FROM items WHERE state = 'live' AND review_by IS NOT NULL AND review_by <= ?").all(t);
   if (!rows.length) return 0;
   db.exec('BEGIN IMMEDIATE');
   try {
+    for (const skill of new Set(rows.filter((r) => r.bank === 'exam').map((r) => r.skill_id))) bumpVersion(ctx, skill);
     db.prepare("UPDATE items SET state = 'overdue', updated_at = ? WHERE state = 'live' AND review_by IS NOT NULL AND review_by <= ?").run(t, t);
     audit(ctx, { actorId: null, actorRole: 'system', action: 'items.expire', subjectType: 'job', subjectId: 'review-by', detail: { count: rows.length, ids: rows.map((r) => r.id) } });
     db.exec('COMMIT');
@@ -162,7 +166,9 @@ export function expireOverdue(ctx) {
 // A learner's report puts a live question out of every pool until a person has looked (chats 6 and 7 call this).
 export function markReported(ctx, itemId, actor = { id: null, role: 'system' }) {
   const { db, now } = ctx;
+  const before = db.prepare("SELECT skill_id, bank FROM items WHERE id = ? AND state = 'live'").get(itemId);
   const r = db.prepare("UPDATE items SET state = 'reported', updated_at = ? WHERE id = ? AND state = 'live'").run(now(), itemId);
+  if (r.changes && before?.bank === 'exam') bumpVersion(ctx, before.skill_id);
   if (r.changes) audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'items.reported', subjectType: 'question', subjectId: itemId });
   return r.changes === 1;
 }

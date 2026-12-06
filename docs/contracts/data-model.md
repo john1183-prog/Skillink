@@ -18,7 +18,7 @@ CREATE TABLE users (
   created_at INTEGER NOT NULL,
   last_seen_at INTEGER NOT NULL
 , password_hash TEXT, role TEXT NOT NULL DEFAULT 'candidate'
-  CHECK (role IN ('candidate', 'recruiter', 'reviewer', 'admin', 'institution')))
+  CHECK (role IN ('candidate', 'recruiter', 'reviewer', 'admin', 'institution')), extra_time_pct INTEGER NOT NULL DEFAULT 0 CHECK (extra_time_pct IN (0, 25, 50, 100)))
 ```
 
 ```sql
@@ -362,6 +362,14 @@ CREATE TABLE staff_codes (
 )
 ```
 
+```sql
+CREATE TABLE bank_versions (
+  skill_id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL CHECK (version >= 1),
+  changed_at INTEGER NOT NULL
+)
+```
+
 ## Indexes
 
 ```sql
@@ -390,6 +398,8 @@ CREATE INDEX rate_buckets_reset ON rate_buckets(reset_at)
 CREATE UNIQUE INDEX items_no_duplicates ON items(skill_id, stem_hash) WHERE stem_hash IS NOT NULL AND state != 'retired'
 CREATE INDEX items_review_queue ON items(state, created_at)
 CREATE INDEX items_review_by ON items(state, review_by)
+CREATE UNIQUE INDEX contests_once ON contests(attempt_id)
+CREATE INDEX holds_attempt ON holds(attempt_id)
 ```
 
 ## Triggers

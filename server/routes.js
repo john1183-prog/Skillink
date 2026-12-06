@@ -8,6 +8,8 @@ import { staffSession } from './lib/guards.js';
 import { contentReport, decide, importCsv, listItems, reviewNext, sentBackCsv } from './content/items.js';
 import { practicePack, publicCatalog } from './content/practice.js';
 import { loadContent } from './content/load.js';
+import { attemptResult, eligibility, getAttempt, getExtraTime, listAttempts, openContest, replyToHold, saveAnswers, setExtraTime, startAttempt, submitAttempt } from './exam/engine.js';
+import { POLICY } from './exam/policy.js';
 import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
 
@@ -343,6 +345,70 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, 200, contentReport(ctx));
     },
 
+    // ---- Exams (chat 5). Candidates only; every record is looked up by owner, so someone else's id is not_found. ----
+    examEligibility({ res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, eligibility(ctx, user, params.skillId));
+    },
+
+    async attemptStart({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 4096);
+      if (!limiter.allow(`exam:start:user:${user.id}`, POLICY.startsPerUserPerHour, HOUR) || !limiter.allow(`exam:start:ip:${clientIp(req, config)}`, POLICY.startsPerIpPerHour, HOUR)) {
+        throw new HttpError(429, 'rate_limited', 'Too many exam starts. Try again in a little while.');
+      }
+      sendJson(res, 201, { attempt: startAttempt(ctx, user, typeof body.skillId === 'string' ? body.skillId : '') });
+    },
+
+    attemptList({ res, url, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, listAttempts(ctx, user, { skillId: url.searchParams.get('skillId') || undefined, limit: url.searchParams.get('limit') || 20, cursor: url.searchParams.get('cursor') || undefined }));
+    },
+
+    attemptGet({ res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, getAttempt(ctx, user, params.id));
+    },
+
+    async attemptAnswers({ req, res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 65_536);
+      if (!limiter.allow(`exam:answers:user:${user.id}`, POLICY.answerRequestsPer10Min, 10 * MIN)) throw new HttpError(429, 'rate_limited', 'Too many saves at once. Your answers are kept on this phone and will upload again.');
+      sendJson(res, 200, saveAnswers(ctx, user, params.id, body));
+    },
+
+    attemptSubmit({ res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, submitAttempt(ctx, user, params.id));
+    },
+
+    attemptResult({ res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, attemptResult(ctx, user, params.id));
+    },
+
+    async attemptContest({ req, res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 16_384);
+      sendJson(res, 201, openContest(ctx, user, params.id, body.note));
+    },
+
+    async attemptHoldReply({ req, res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 16_384);
+      sendJson(res, 200, replyToHold(ctx, user, params.id, body.note));
+    },
+
+    extraTimeGet({ res, session }) {
+      sendJson(res, 200, getExtraTime(ctx, needRole({ session }, 'candidate').user));
+    },
+
+    async extraTimePut({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 4096);
+      sendJson(res, 200, setExtraTime(ctx, user, body.percent));
+    },
+
     inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
   };
 
@@ -369,6 +435,17 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/staff/items', handlers.staffItems],
     ['GET', '/api/v1/staff/items/mine.csv', handlers.staffItemsMine],
     ['GET', '/api/v1/staff/content/report', handlers.staffContentReport],
+    ['GET', '/api/v1/skills/:skillId/eligibility', handlers.examEligibility],
+    ['POST', '/api/v1/attempts', handlers.attemptStart],
+    ['GET', '/api/v1/attempts', handlers.attemptList],
+    ['GET', '/api/v1/attempts/:id', handlers.attemptGet],
+    ['PUT', '/api/v1/attempts/:id/answers', handlers.attemptAnswers],
+    ['POST', '/api/v1/attempts/:id/submit', handlers.attemptSubmit],
+    ['GET', '/api/v1/attempts/:id/result', handlers.attemptResult],
+    ['POST', '/api/v1/attempts/:id/contest', handlers.attemptContest],
+    ['POST', '/api/v1/attempts/:id/hold-reply', handlers.attemptHoldReply],
+    ['GET', '/api/v1/me/extra-time', handlers.extraTimeGet],
+    ['PUT', '/api/v1/me/extra-time', handlers.extraTimePut],
   ].map(([method, path, handler]) => ({ method, path, handler, ...compile(path) }));
   if (config.devInbox && !config.production) table.push({ method: 'GET', path: '/api/dev/inbox', handler: handlers.inbox, ...compile('/api/dev/inbox') });
 

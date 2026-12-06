@@ -164,16 +164,16 @@ Response: 204. Counted by day, name and browser family. No user id, no cookie, n
 Errors: `bad_event 400`
 
 ### GET /api/v1/skills/:skillId/eligibility
-Who: candidate (candidate). Ownership: self. Planned for chat 5.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
-Response: 200 { eligible, reason?: "attempt_running" | "cap_reached" | "bank_exhausted", unlocksAt?, attemptsLeft, attemptId? }
+Response: 200 { eligible, reason?: "attempt_running" | "not_open" | "cap_reached" | "bank_exhausted", unlocksAt?, attemptsLeft, attemptId? }
 
 Errors: `unknown_skill 404`
 
 ### POST /api/v1/attempts
-Who: candidate (candidate). Ownership: self. Planned for chat 5.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `{ skillId }`
 
@@ -182,7 +182,7 @@ Response: 201 { attempt: { id, skillId, state, deadlineAt, graceMs, paper: [{ po
 Errors: `unknown_skill 404`, `not_eligible 409 (with reason and unlocksAt)`, `attempt_running 409 (with attemptId)`
 
 ### GET /api/v1/attempts
-Who: candidate (candidate). Ownership: self. Planned for chat 5.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `?skillId`
 
@@ -191,7 +191,7 @@ Response: 200 { items: [{ id, skillId, state, score?, passed?, finalAt? }], next
 Errors: only the common ones
 
 ### GET /api/v1/attempts/:id
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
@@ -200,7 +200,7 @@ Response: 200 { attempt }. While running, includes the saved answers so a phone 
 Errors: only the common ones
 
 ### PUT /api/v1/attempts/:id/answers
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: `{ answers: [{ itemId, response, seq, elapsedMs, at }] }, up to 100`
 
@@ -209,16 +209,16 @@ Response: 200 { saved: [itemId], serverNow, deadlineAt }. An older seq never ove
 Errors: `attempt_closed 409 (after the deadline and grace window)`, `bad_answers 400`
 
 ### POST /api/v1/attempts/:id/submit
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
-Response: 200 { state, result? }. Repeating it returns the same result.
+Response: 200 { state, passed?, score?, topicsToReview, nextAttemptAt?, hold? }. Same body as the result. Repeating it, or submitting after the server closed the attempt, returns the same result and never an error (E54).
 
-Errors: `attempt_closed 409`
+Errors: only the common ones
 
 ### GET /api/v1/attempts/:id/result
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
@@ -227,22 +227,40 @@ Response: 200 { state, passed?, score?, topicsToReview, nextAttemptAt?, badgeId?
 Errors: `not_graded 409`
 
 ### POST /api/v1/attempts/:id/contest
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: `{ note }`
 
 Response: 201 { contestId, state: "open" }
 
-Errors: `not_final 409`, `contest_window_closed 409 (14 days)`, `already_contested 409`
+Errors: `bad_note 400`, `not_final 409`, `contest_window_closed 409 (14 days)`, `already_contested 409`
 
 ### POST /api/v1/attempts/:id/hold-reply
-Who: candidate (candidate). Ownership: owner. Planned for chat 5.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: `{ note }`
 
 Response: 200 { ok }
 
-Errors: `no_open_hold 409`
+Errors: `bad_note 400`, `no_open_hold 409`
+
+### GET /api/v1/me/extra-time
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: none
+
+Response: 200 { percent, options: [0, 25, 50, 100] }
+
+Errors: only the common ones
+
+### PUT /api/v1/me/extra-time
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: `{ percent: 0 | 25 | 50 | 100 }`
+
+Response: 200 { percent, options }. No reason is asked. It applies to papers started after the change, and never shows on a badge or to a recruiter (E56).
+
+Errors: `bad_percent 400`
 
 ### GET /api/v1/passport
 Who: candidate (candidate). Ownership: self. Planned for chat 8.

@@ -16,6 +16,8 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Attempts, papers, answers, timing | `attempts`, `attempt_items`, `answers` | candidates | grade, contest, detect cheating | the owner (result only); staff in a hold or contest | 24 months after the result is final | removed |
 | Integrity signals | `attempts.signals` | candidates | decide whether to hold a result | staff | with the attempt | removed |
 | Holds and contests, with replies | `holds`, `contests` | candidates | human review | the owner, staff | with the attempt | removed |
+| Extra-time setting (25, 50 or 100 percent) | `users.extra_time_pct` | candidates | give a longer exam clock without asking a reason | the owner; the server when a paper is issued. Never staff screens, badges, share pages or recruiters. The audit log records that it changed, not the amount | with the account | removed with the account |
+| Bank version per skill | `bank_versions` | the system | record which pool a paper was drawn from | staff, badges | permanent, holds no personal data | n/a |
 | Badges | `badges` | candidates | the credential | the owner; anyone holding a share link for the badges chosen | until 24 months after expiry | removed |
 | Share links and open times | `share_links`, `link_opens` | candidates | let a person share a passport; show how many opened it (never who) | the owner | until 30 days after the link expires | removed |
 | Whether I can be found, handle, badges shown | `candidate_visibility` | candidates | search by recruiters who were approved | the owner; approved recruiters see only the chosen badges | while the account exists | removed |
