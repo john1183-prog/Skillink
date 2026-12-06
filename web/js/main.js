@@ -20,6 +20,9 @@ route('/hire/signin', () => import('./features/hire-signin.js'));
 // The hidden staff door. Nothing links to it. Staff screens never touch the device's stored account.
 route('/staff', () => import('./features/staff-signin.js'));
 route('/staff/home', () => import('./features/staff-home.js'), STAFF_ROLES);
+route('/staff/review', () => import('./features/staff-review.js'), STAFF_ROLES);
+route('/staff/import', () => import('./features/staff-import.js'), STAFF_ROLES);
+route('/staff/report', () => import('./features/staff-report.js'), STAFF_ROLES);
 route('/help', () => import('./features/help.js'));
 route('/settings', () => import('./features/settings.js'));
 route('/signin', () => import('./features/signin.js'));
