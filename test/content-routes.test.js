@@ -173,3 +173,67 @@ test('the banks are apart in code: the practice module and the routes never touc
   const exam = readFileSync(new URL('../server/content/exam-bank.js', import.meta.url), 'utf8');
   assert.ok(/bank = 'exam'/.test(exam) && !/bank = 'practice'/.test(exam));
 });
+
+// ---- Chat 5: the same gate, extended to every attempt response ---------------------------------------------------------
+import { answersFor, boot as bootExam, seedBank } from './helpers/exam.js';
+const FORBIDDEN_KEYS = new Set(['correct', 'answerKey', 'answer_key', 'formula', 'wrong', 'explanation', 'why', 'sources', 'note', 'params', 'perm', 'seed', 'h']);
+const keysOf = (v, out = new Set()) => { if (Array.isArray(v)) v.forEach((x) => keysOf(x, out)); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.add(k); keysOf(x, out); } return out; };
+
+test('no attempt response ever carries an answer key, an explanation, a source or a shuffle: the whole life of an attempt is scanned', async () => {
+  const s = await bootExam();
+  try {
+    const SENT = 'KEY-SECRET';
+    seedBank(s.app.db, 'python-basics', 40, { now: s.clock.t, sentinel: SENT });
+    const ann = s.user('ann');
+    const seen = [];
+    const call = async (...a) => { const r = await s.call(...a); seen.push([a[0], a[1], r.text]); return r; };
+    await call('GET', '/api/v1/skills/python-basics/eligibility', { cookie: ann });
+    const started = (await call('POST', '/api/v1/attempts', { cookie: ann, body: { skillId: 'python-basics' } })).json.attempt;
+    await call('POST', '/api/v1/attempts', { cookie: ann, body: { skillId: 'python-basics' } }); // attempt_running
+    await call('GET', `/api/v1/attempts/${started.id}`, { cookie: ann });
+    const mix = answersFor(s.app.db, started.id, 5, { elapsedMs: 30_000 });
+    await call('PUT', `/api/v1/attempts/${started.id}/answers`, { cookie: ann, body: { answers: mix } });
+    await call('PUT', `/api/v1/attempts/${started.id}/answers`, { cookie: ann, body: { answers: [{ ...mix[0], itemId: 'nope' }] } }); // an error body
+    await call('GET', `/api/v1/attempts/${started.id}/result`, { cookie: ann });  // not_graded
+    s.clock.t += 6 * 60_000;
+    await call('POST', `/api/v1/attempts/${started.id}/submit`, { cookie: ann });
+    await call('GET', `/api/v1/attempts/${started.id}/result`, { cookie: ann });
+    await call('GET', `/api/v1/attempts/${started.id}`, { cookie: ann });
+    await call('GET', '/api/v1/attempts', { cookie: ann });
+    await call('PUT', `/api/v1/attempts/${started.id}/answers`, { cookie: ann, body: { answers: mix } }); // attempt_closed
+    await call('POST', `/api/v1/attempts/${started.id}/contest`, { cookie: ann, body: { note: 'Please look again.' } });
+    await call('POST', `/api/v1/attempts/${started.id}/hold-reply`, { cookie: ann, body: { note: 'x' } });
+    await call('GET', `/api/v1/attempts/${started.id}`, { cookie: s.user('bob') }); // someone else's
+    // A held attempt too.
+    const bob = s.user('bob');
+    const b = (await call('POST', '/api/v1/attempts', { cookie: bob, body: { skillId: 'python-basics' } })).json.attempt;
+    await call('PUT', `/api/v1/attempts/${b.id}/answers`, { cookie: bob, body: { answers: answersFor(s.app.db, b.id, 10, { elapsedMs: 100 }) } });
+    await call('POST', `/api/v1/attempts/${b.id}/submit`, { cookie: bob });
+    assert.ok(seen.length >= 17);
+    for (const [method, path, text] of seen) {
+      assert.ok(!text.includes(SENT), `${method} ${path} leaked a key, explanation or source`);
+      let json = null; try { json = JSON.parse(text); } catch { continue; }
+      for (const k of keysOf(json)) assert.ok(!FORBIDDEN_KEYS.has(k), `${method} ${path} has the field "${k}"`);
+    }
+    // The paper itself is the one place a question appears, and only while the attempt is running, only to its owner.
+    assert.ok(seen.find(([m, p, t]) => m === 'GET' && p === `/api/v1/attempts/${started.id}` && t.includes('python-basics question')), 'the running paper shows its questions');
+    const afterwards = seen.filter(([m, p]) => m === 'GET' && p === `/api/v1/attempts/${started.id}`).map((x) => x[2]);
+    assert.ok(!afterwards[afterwards.length - 1].includes('python-basics question'), 'a finished attempt gives no questions back');
+  } finally { s.close(); }
+});
+
+test('many accounts cannot draw down a bank faster than the limits allow: one address gets at most 30 papers an hour, and a fast drain is made visible to staff', async () => {
+  const s = await bootExam();
+  try {
+    seedBank(s.app.db, 'python-basics', 30, { now: s.clock.t });
+    const codes = [];
+    for (let i = 0; i < 45; i++) codes.push((await s.call('POST', '/api/v1/attempts', { cookie: s.user(`acc${i}`), body: { skillId: 'python-basics' } })).status);
+    assert.equal(codes.filter((c) => c === 201).length, 30, 'the thirty-first start from one address is refused');
+    assert.ok(codes.slice(30).every((c) => c === 429));
+    const served = s.app.db.prepare('SELECT COUNT(DISTINCT item_id) n FROM attempt_items').get().n;
+    assert.ok(served <= 30 && s.app.db.prepare('SELECT COUNT(*) n FROM attempt_items').get().n === 300, 'at most 300 question views an hour from one address');
+    assert.equal(s.app.db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'bank.exposure_high'").get().n, 1, 'one note a day for staff, not one per paper');
+    s.clock.t += 61 * 60_000;
+    assert.equal((await s.call('POST', '/api/v1/attempts', { cookie: s.user('late'), body: { skillId: 'python-basics' } })).status, 201, 'the allowance returns after an hour');
+  } finally { s.close(); }
+});

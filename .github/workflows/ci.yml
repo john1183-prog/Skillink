@@ -42,3 +42,13 @@ jobs:
           node-version-file: .nvmrc
       - run: pip install playwright && playwright install --with-deps chromium firefox webkit
       - run: python3 tools/webcrypto.py chromium firefox webkit
+  # The exam engine gates (chat 5): 200 candidates at once (answer save p95 under 100 ms) and the server killed mid-attempt
+  # with no acknowledged answer lost. The server runs as its own process. A zero-pause stress run is printed, not gated.
+  exam-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --no-warnings tools/exam-gates.mjs all
