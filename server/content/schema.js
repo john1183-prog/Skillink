@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { GraphError, buildIndex } from '../../web/js/shared/graph.js';
 import { ExprError, instantiate, parse, stepsOf } from '../../web/js/shared/expr.js';
+import { CompassError, validateCompass } from '../../web/js/shared/compass.js';
 
 export const KINDS = ['mcq', 'calc', 'predict', 'spot_bug', 'order'];
 export const BANKS = ['practice', 'exam'];
@@ -17,7 +18,7 @@ export class ContentError extends Error {
 }
 
 // ---- Skills and careers (files in the repo) --------------------------------------------------------------------
-export function validateContent({ skills, careers }) {
+export function validateContent({ skills, careers, compass }) {
   const problems = [];
   if (!Array.isArray(skills) || !skills.length) throw new ContentError(['skills.json must list at least one skill.']);
   const text = (v, min, max) => typeof v === 'string' && v.trim() === v && v.length >= min && v.length <= max;
@@ -25,6 +26,7 @@ export function validateContent({ skills, careers }) {
     if (!SLUG.test(String(s?.id))) problems.push(`Skill id ${JSON.stringify(s?.id)} must be lowercase letters, digits and hyphens.`);
     if (!text(s?.name, 2, 60)) problems.push(`Skill ${s?.id}: name must be 2 to 60 characters.`);
     if (!text(s?.summary, 10, 200)) problems.push(`Skill ${s?.id}: summary must be 10 to 200 characters.`);
+    if (s?.learn !== undefined && !(typeof s.learn?.url === 'string' && /^https:\/\/[^\s"'<>]{4,190}$/.test(s.learn.url) && text(s.learn.label, 3, 60) && /^\d{4}-\d{2}-\d{2}$/.test(String(s.learn.reviewBy)))) problems.push(`Skill ${s?.id}: learn needs an https url, a label of 3 to 60 characters and a reviewBy date like 2027-06-30.`);
     if (s?.paper !== undefined && !(Number.isInteger(s.paper) && s.paper >= 5 && s.paper <= 40)) problems.push(`Skill ${s?.id}: paper must be a whole number from 5 to 40 (questions in one exam).`);
   }
   let index = null;
@@ -46,8 +48,17 @@ export function validateContent({ skills, careers }) {
     if (Array.isArray(req) && new Set(req).size !== req.length) problems.push(`Career ${c?.id}: a required skill is listed twice.`);
     if (Array.isArray(req) && Array.isArray(pref) && pref.some((p) => req.includes(p))) problems.push(`Career ${c?.id}: a skill cannot be both required and preferred.`);
   }
+  // The Compass must rank exactly the careers that exist: one it forgot would sink to the bottom for ever.
+  try {
+    validateCompass(compass);
+    const known = Object.keys(compass.careers).sort().join();
+    if (known !== (careers ?? []).map((c) => c.id).sort().join()) problems.push('The Compass table must list exactly the careers in careers.json.');
+  } catch (e) {
+    if (!(e instanceof CompassError)) throw e;
+    problems.push(`Compass table: ${e.code}.`);
+  }
   if (problems.length) throw new ContentError(problems);
-  return { skills: skills.map((s) => ({ paper: 10, ...s })), careers: careers ?? [], index };
+  return { skills: skills.map((s) => ({ paper: 10, ...s })), careers: careers ?? [], compass, index };
 }
 
 // ---- Questions ----------------------------------------------------------------------------------------------------

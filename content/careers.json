@@ -1,3 +1,42 @@
 [
-  { "id": "data-analyst", "name": "Data analyst", "summary": "Turn data into answers that people can act on, in finance, telecoms, retail and public services.", "required": ["python-basics", "sql-basics", "statistics", "data-viz"], "preferred": ["ml-basics"] }
+  {
+    "id": "data-analyst",
+    "name": "Data analyst",
+    "summary": "Turn data into answers that people can act on, in finance, telecoms, retail and public services.",
+    "required": [
+      "python-basics",
+      "sql-basics",
+      "statistics",
+      "data-viz"
+    ],
+    "preferred": [
+      "ml-basics"
+    ]
+  },
+  {
+    "id": "web-developer",
+    "name": "Web developer",
+    "summary": "Build the pages and small apps people use in the browser, for banks, shops, schools and start-ups.",
+    "required": [
+      "html-css",
+      "javascript-basics",
+      "git-basics"
+    ],
+    "preferred": [
+      "web-accessibility"
+    ]
+  },
+  {
+    "id": "it-support",
+    "name": "IT support specialist",
+    "summary": "Keep people and their computers working: find the fault, fix it and explain it kindly.",
+    "required": [
+      "troubleshooting",
+      "networking-basics",
+      "customer-support"
+    ],
+    "preferred": [
+      "linux-basics"
+    ]
+  }
 ]
