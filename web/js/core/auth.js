@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { clear, del, kvGet, kvSet } from './db.js';
 import { flush } from './sync.js';
+import { wipeLocal } from './progress.js';
 import { store } from './state.js';
 import { STAFF_ROLES, landingFor } from '../shared/roles.js';
 
@@ -126,11 +127,14 @@ export async function verifyCode(email, code) {
   return res;
 }
 
-// Signing out makes this device forget who you are (account, profile, remembered email),
-// so the next person on a shared phone starts clean. Practice progress is not personal data and stays.
+// Signing out makes this device forget who you are (account, profile, remembered email, career, practice progress and
+// anything still waiting to upload), so the next person on a shared phone starts clean and cannot receive your uploads.
+// What is waiting is sent first, while the session still exists; whatever could not be sent is dropped with the rest.
 export async function signOut() {
+  await flush();
   await api('/api/v1/auth/logout', { method: 'POST' });
   await forget();
+  await wipeLocal();
   for (const key of ['profile', 'lastEmail']) {
     try {
       await del('kv', key);

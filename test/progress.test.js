@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { kvSet, kvGet, put, all } from '../web/js/core/db.js';
+import { setCareer, getCareer, addAnswer, getLog, addMinutes, minutesByDay, saveSession, getSession, clearSession } from '../web/js/core/progress.js';
+import { signOut } from '../web/js/core/auth.js';
+
+test('a career choice and practice answers are kept on the device and read back', async () => {
+  await setCareer('data-analyst');
+  assert.equal((await getCareer()).id, 'data-analyst');
+  await addAnswer('sql-basics', { id: 'q1', ok: true, at: 10 });
+  await addAnswer('sql-basics', { id: 'q2', ok: false, at: 11 });
+  assert.deepEqual((await getLog('sql-basics')).map((a) => a.id), ['q1', 'q2']);
+  assert.deepEqual(await getLog('never-practised'), []);
+});
+
+test('the answer log keeps only the last 60 answers, so a device never grows without bound', async () => {
+  for (let i = 0; i < 70; i++) await addAnswer('statistics', { id: `s${i}`, ok: true, at: i });
+  const log = await getLog('statistics');
+  assert.equal(log.length, 60);
+  assert.equal(log[0].id, 's10');
+  assert.equal(log.at(-1).id, 's69');
+});
+
+test('practice minutes are counted per day, one answer never counts for more than two minutes, and only 14 days are kept', async () => {
+  const day = (n) => new Date(Date.UTC(2026, 11, n, 12)).getTime();
+  await addMinutes(day(1), 30_000);
+  await addMinutes(day(1), 10 * 60_000); // someone left the phone on a question: capped at 2 minutes
+  await addMinutes(day(3), 60_000);
+  const m = await minutesByDay(day(3), 7);
+  assert.equal(m.length, 7);
+  assert.equal(m.at(-1).minutes, 1);
+  assert.equal(m.find((d) => d.day === '2026-12-01').minutes, 2.5);
+  await addMinutes(day(20), 60_000);
+  assert.equal((await minutesByDay(day(20), 30)).filter((d) => d.minutes > 0).length, 1, 'days older than 14 are dropped');
+});
+
+test('a practice session resumes where it stopped and can be cleared', async () => {
+  await saveSession('sql-basics', { seed: 5, ids: ['a', 'b'], i: 1, responses: [2] });
+  assert.equal((await getSession('sql-basics')).i, 1);
+  await clearSession('sql-basics');
+  assert.equal(await getSession('sql-basics'), null);
+});
+
+test('signing out wipes progress, queued uploads and cached packs, so the next person on a shared phone starts clean, but keeps the effects setting', async () => {
+  await kvSet('effects', 'reduced');
+  await put('outbox', { id: 'u1', type: 'practice_result', payload: { examId: 'x', score: 1, total: 1 }, at: 1 });
+  await put('packs', { id: 'catalog', data: {} });
+  await setCareer('web-developer');
+  await addAnswer('html-css', { id: 'h1', ok: true, at: 1 });
+  await signOut();
+  assert.equal(await getCareer(), null);
+  assert.deepEqual(await getLog('html-css'), []);
+  assert.deepEqual(await all('outbox'), [], 'a queued upload must not reach the next person\'s account');
+  assert.deepEqual(await all('packs'), []);
+  assert.equal(await kvGet('effects'), 'reduced');
+});
