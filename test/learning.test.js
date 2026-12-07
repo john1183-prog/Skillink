@@ -91,3 +91,13 @@ test('a practice pack says how fresh it is: a version that changes with the pack
     assert.match(empty.version, /^[0-9a-f]{12}$/);
   } finally { s.close(); }
 });
+
+test('a learning link ships only if a person opened it: every link has a checked date before its review-by date', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const skills = JSON.parse(await readFile(new URL('../content/skills.json', import.meta.url), 'utf8'));
+  for (const sk of skills) {
+    if (!sk.learn) continue;
+    assert.match(sk.learn.checked || '', /^\d{4}-\d{2}-\d{2}$/, `${sk.id}: link has no checked date, so it was never opened`);
+    assert.ok(sk.learn.checked < sk.learn.reviewBy, `${sk.id}: checked date must be before the review-by date`);
+  }
+});
