@@ -49,6 +49,7 @@ async function run(store, mode, useIdb, useMemory) {
 
 export const get = (store, key) => run(store, 'readonly', (s) => s.get(key), (m) => m.get(key));
 export const all = (store) => run(store, 'readonly', (s) => s.getAll(), (m) => [...m.values()]);
+export const keys = (store) => run(store, 'readonly', (s) => s.getAllKeys(), (m) => [...m.keys()]);
 export const del = (store, key) => run(store, 'readwrite', (s) => s.delete(key), (m) => void m.delete(key));
 export const put = (store, value, key) =>
   run(
