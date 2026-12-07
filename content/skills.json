@@ -9,7 +9,8 @@
     "learn": {
       "url": "https://docs.python.org/3/tutorial/",
       "label": "The Python Tutorial",
-      "reviewBy": "2027-06-30"
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-07"
     }
   },
   {
@@ -22,7 +23,8 @@
     "learn": {
       "url": "https://www.postgresql.org/docs/current/tutorial.html",
       "label": "PostgreSQL tutorial",
-      "reviewBy": "2027-06-30"
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-07"
     }
   },
   {
@@ -31,12 +33,7 @@
     "summary": "Summarise data with averages, spread and simple probability, and read a result honestly.",
     "importance": 4,
     "prereqs": [],
-    "paper": 10,
-    "learn": {
-      "url": "https://www.khanacademy.org/math/statistics-probability",
-      "label": "Khan Academy: Statistics and probability",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "data-viz",
@@ -50,7 +47,8 @@
     "learn": {
       "url": "https://www.data-to-viz.com/",
       "label": "From Data to Viz",
-      "reviewBy": "2027-06-30"
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-07"
     }
   },
   {
@@ -62,12 +60,7 @@
       "python-basics",
       "statistics"
     ],
-    "paper": 10,
-    "learn": {
-      "url": "https://developers.google.com/machine-learning/crash-course",
-      "label": "Google Machine Learning Crash Course",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "html-css",
@@ -75,12 +68,7 @@
     "summary": "Structure a page with HTML and style it with CSS so it reads well on a phone and a laptop.",
     "importance": 5,
     "prereqs": [],
-    "paper": 10,
-    "learn": {
-      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
-      "label": "MDN: Learn web development",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "javascript-basics",
@@ -90,12 +78,7 @@
     "prereqs": [
       "html-css"
     ],
-    "paper": 10,
-    "learn": {
-      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
-      "label": "MDN: Learn web development",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "git-basics",
@@ -103,12 +86,7 @@
     "summary": "Save work in commits, work on branches and share changes without losing anyone's work.",
     "importance": 3,
     "prereqs": [],
-    "paper": 10,
-    "learn": {
-      "url": "https://git-scm.com/book/en/v2",
-      "label": "Pro Git, the free book",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "web-accessibility",
@@ -118,12 +96,7 @@
     "prereqs": [
       "html-css"
     ],
-    "paper": 10,
-    "learn": {
-      "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/",
-      "label": "W3C: Introduction to web accessibility",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "troubleshooting",
@@ -139,12 +112,7 @@
     "summary": "Know what an IP address, DNS, a router and Wi-Fi do, and where to look when a connection fails.",
     "importance": 4,
     "prereqs": [],
-    "paper": 10,
-    "learn": {
-      "url": "https://www.cloudflare.com/learning/",
-      "label": "Cloudflare Learning Center",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   },
   {
     "id": "customer-support",
@@ -162,11 +130,6 @@
     "prereqs": [
       "troubleshooting"
     ],
-    "paper": 10,
-    "learn": {
-      "url": "https://linuxjourney.com/",
-      "label": "Linux Journey",
-      "reviewBy": "2027-06-30"
-    }
+    "paper": 10
   }
 ]
