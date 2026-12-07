@@ -48,7 +48,7 @@ try:
         c = ctx(); pg = c.new_page()
         sign_in(pg, '/signin', 'student@example.com')
         check('student lands on Home', pg.url == BASE + '/', pg.url)
-        check('student has the four study tabs', tabs(pg) == ['Home', 'Learn', 'Exams', 'Passport'], str(tabs(pg)))
+        check('student has the study tabs', tabs(pg) == ['Home', 'Exams', 'Passport'], str(tabs(pg)))
         pg.screenshot(path=f'{OUT}/student-home.png')
         # a candidate visiting the recruiter workspace is sent home
         pg.goto(BASE + '/hire'); pg.wait_for_timeout(500)
@@ -64,7 +64,7 @@ try:
         check('recruiter lands in /hire', pg.url == BASE + '/hire', pg.url)
         check('recruiter has two tabs', tabs(pg) == ['Check', 'Account'], str(tabs(pg)))
         pg.screenshot(path=f'{OUT}/hire-home.png')
-        pg.goto(BASE + '/learn'); pg.wait_for_timeout(500)
+        pg.goto(BASE + '/careers'); pg.wait_for_timeout(500)
         check('recruiter is sent back to /hire from a study screen', pg.url == BASE + '/hire', pg.url)
         # 3. signing out on the recruiter side, even offline, makes the device forget the account
         pg.goto(BASE + '/settings'); pg.wait_for_selector('h1')
@@ -154,7 +154,7 @@ try:
         # a reload keeps the session, and student screens send staff back to their desk instead of looping
         pg.reload(); pg.wait_for_selector('h1')
         check('a reload stays signed in at the staff desk', pg.url == BASE + '/staff/home' and pg.locator('h1').inner_text() == 'Staff desk', pg.url)
-        for path in ('/', '/learn', '/hire', '/passport'):
+        for path in ('/', '/careers', '/hire', '/passport'):
             pg.goto(BASE + path); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
             check(f'staff at {path} are sent to the staff desk', pg.url == BASE + '/staff/home', pg.url)
         pg.goto(BASE + '/staff'); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)

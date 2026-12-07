@@ -10,10 +10,16 @@ import { toast } from './ui/toast.js';
 
 // Screens load on demand. The service worker precaches all of them, so they also work offline.
 const STUDENT = STUDENT_ROLES; // a recruiter or staff member is sent to their own workspace
-route('/', () => import('./features/home.js'), STUDENT);
-route('/learn', () => import('./features/learn.js'), STUDENT);
+route('/', () => import('./features/entry.js'), STUDENT);
+// Learning surface (chat 6). Practice, careers and progress are open to guests: nothing is asked until the exam gate or Share.
+route('/careers', () => import('./features/careers.js').then((m) => ({ default: m.picker })), STUDENT);
+route('/careers/quiz', () => import('./features/careers.js').then((m) => ({ default: m.quiz })), STUDENT);
+route('/careers/:id', () => import('./features/careers.js').then((m) => ({ default: m.detail })), STUDENT);
+route('/skills/:id', () => import('./features/skill.js'), STUDENT);
+route('/practice/:skill', () => import('./features/practice.js'), STUDENT);
+route('/try', () => import('./features/practice.js').then((m) => ({ default: m.taster })), STUDENT);
+route('/insights', () => import('./features/insights.js'), STUDENT);
 route('/exams', () => import('./features/exams.js'), STUDENT);
-route('/exams/practice/:id', () => import('./features/practice.js'), STUDENT);
 route('/passport', () => import('./features/passport.js'), STUDENT);
 route('/hire', () => import('./features/hire.js'), ['recruiter']);
 route('/hire/signin', () => import('./features/hire-signin.js'));
