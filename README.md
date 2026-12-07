@@ -46,7 +46,7 @@ In development, sign-in codes are printed in the terminal that runs the server, 
 ## Rules we hold ourselves to
 
 - No framework, no bundler, no dependency without a written reason in `docs/DECISIONS.md`.
-- Size budget (gzipped): JavaScript 60 KB, CSS 20 KB, everything 150 KB. CI runs the check, the tests, the build and `node scripts/budget.js` on every push.
+- Size budget (gzipped, each file on its own): JavaScript 60 KB for the first-load graph (what a phone fetches to show the first screen) and 90 KB for all screens together, CSS 20 KB, everything 150 KB. CI runs the check, the tests, the build and `node scripts/budget.js` on every push.
 - The server is the authority for anything that earns trust. The device never holds answer keys
   for badge exams and never reports a score.
 - Glass is for navigation and overlays; paper is for content (cream for study, white for exams).
