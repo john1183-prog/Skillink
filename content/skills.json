@@ -1,7 +1,172 @@
 [
-  { "id": "python-basics", "name": "Python basics", "summary": "Read and write short Python programs: values, lists, dictionaries, functions and errors.", "importance": 5, "prereqs": [], "paper": 10 },
-  { "id": "sql-basics", "name": "SQL basics", "summary": "Ask questions of a table with SELECT, WHERE, GROUP BY and JOIN.", "importance": 5, "prereqs": [], "paper": 10 },
-  { "id": "statistics", "name": "Statistics for analysis", "summary": "Summarise data with averages, spread and simple probability, and read a result honestly.", "importance": 4, "prereqs": [], "paper": 10 },
-  { "id": "data-viz", "name": "Charts that tell the truth", "summary": "Choose a chart that fits the data and read one without being misled.", "importance": 3, "prereqs": ["statistics"], "paper": 10 },
-  { "id": "ml-basics", "name": "Machine learning basics", "summary": "Know what training, testing and overfitting mean, and when a model is worth using.", "importance": 2, "prereqs": ["python-basics", "statistics"], "paper": 10 }
+  {
+    "id": "python-basics",
+    "name": "Python basics",
+    "summary": "Read and write short Python programs: values, lists, dictionaries, functions and errors.",
+    "importance": 5,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://docs.python.org/3/tutorial/",
+      "label": "The Python Tutorial",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "sql-basics",
+    "name": "SQL basics",
+    "summary": "Ask questions of a table with SELECT, WHERE, GROUP BY and JOIN.",
+    "importance": 5,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://www.postgresql.org/docs/current/tutorial.html",
+      "label": "PostgreSQL tutorial",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "statistics",
+    "name": "Statistics for analysis",
+    "summary": "Summarise data with averages, spread and simple probability, and read a result honestly.",
+    "importance": 4,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://www.khanacademy.org/math/statistics-probability",
+      "label": "Khan Academy: Statistics and probability",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "data-viz",
+    "name": "Charts that tell the truth",
+    "summary": "Choose a chart that fits the data and read one without being misled.",
+    "importance": 3,
+    "prereqs": [
+      "statistics"
+    ],
+    "paper": 10,
+    "learn": {
+      "url": "https://www.data-to-viz.com/",
+      "label": "From Data to Viz",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "ml-basics",
+    "name": "Machine learning basics",
+    "summary": "Know what training, testing and overfitting mean, and when a model is worth using.",
+    "importance": 2,
+    "prereqs": [
+      "python-basics",
+      "statistics"
+    ],
+    "paper": 10,
+    "learn": {
+      "url": "https://developers.google.com/machine-learning/crash-course",
+      "label": "Google Machine Learning Crash Course",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "html-css",
+    "name": "HTML and CSS",
+    "summary": "Structure a page with HTML and style it with CSS so it reads well on a phone and a laptop.",
+    "importance": 5,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+      "label": "MDN: Learn web development",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "javascript-basics",
+    "name": "JavaScript basics",
+    "summary": "Read and write short JavaScript: values, functions, arrays, objects and events in the page.",
+    "importance": 5,
+    "prereqs": [
+      "html-css"
+    ],
+    "paper": 10,
+    "learn": {
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development",
+      "label": "MDN: Learn web development",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "git-basics",
+    "name": "Git basics",
+    "summary": "Save work in commits, work on branches and share changes without losing anyone's work.",
+    "importance": 3,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://git-scm.com/book/en/v2",
+      "label": "Pro Git, the free book",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "web-accessibility",
+    "name": "Accessible pages",
+    "summary": "Make pages that work with a keyboard, a screen reader and a small, slow phone.",
+    "importance": 2,
+    "prereqs": [
+      "html-css"
+    ],
+    "paper": 10,
+    "learn": {
+      "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/",
+      "label": "W3C: Introduction to web accessibility",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "troubleshooting",
+    "name": "Fixing common computer problems",
+    "summary": "Narrow down a fault step by step: ask, test one thing at a time, fix it and check it stayed fixed.",
+    "importance": 5,
+    "prereqs": [],
+    "paper": 10
+  },
+  {
+    "id": "networking-basics",
+    "name": "Networking basics",
+    "summary": "Know what an IP address, DNS, a router and Wi-Fi do, and where to look when a connection fails.",
+    "importance": 4,
+    "prereqs": [],
+    "paper": 10,
+    "learn": {
+      "url": "https://www.cloudflare.com/learning/",
+      "label": "Cloudflare Learning Center",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  {
+    "id": "customer-support",
+    "name": "Helping people clearly",
+    "summary": "Listen, ask the right questions, explain without jargon and know when to pass a problem on.",
+    "importance": 4,
+    "prereqs": [],
+    "paper": 10
+  },
+  {
+    "id": "linux-basics",
+    "name": "Linux basics",
+    "summary": "Move around the command line, read files, check processes and use permissions safely.",
+    "importance": 2,
+    "prereqs": [
+      "troubleshooting"
+    ],
+    "paper": 10,
+    "learn": {
+      "url": "https://linuxjourney.com/",
+      "label": "Linux Journey",
+      "reviewBy": "2027-06-30"
+    }
+  }
 ]

@@ -1,0 +1,283 @@
+{
+  "interests": [
+    "data",
+    "build",
+    "design",
+    "people",
+    "fix"
+  ],
+  "questions": [
+    {
+      "id": "free-afternoon",
+      "text": "On a free afternoon, what sounds best?",
+      "options": [
+        {
+          "text": "Finding a pattern in a pile of numbers",
+          "points": {
+            "data": 3
+          }
+        },
+        {
+          "text": "Building something that works",
+          "points": {
+            "build": 3
+          }
+        },
+        {
+          "text": "Helping someone get unstuck",
+          "points": {
+            "people": 3,
+            "fix": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "phone-stops",
+      "text": "A friend's phone stops working. You...",
+      "options": [
+        {
+          "text": "Work out what went wrong",
+          "points": {
+            "fix": 3
+          }
+        },
+        {
+          "text": "Talk them through it calmly",
+          "points": {
+            "people": 3
+          }
+        },
+        {
+          "text": "Compare it with other phones",
+          "points": {
+            "data": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "proud-of",
+      "text": "Which would you rather be proud of?",
+      "options": [
+        {
+          "text": "A chart that changed a decision",
+          "points": {
+            "data": 3,
+            "design": 1
+          }
+        },
+        {
+          "text": "A page people love to use",
+          "points": {
+            "design": 3,
+            "build": 1
+          }
+        },
+        {
+          "text": "A system that never went down",
+          "points": {
+            "fix": 2,
+            "build": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "new-gadget",
+      "text": "You get a new gadget. First you...",
+      "options": [
+        {
+          "text": "Test every button",
+          "points": {
+            "fix": 2,
+            "build": 1
+          }
+        },
+        {
+          "text": "Set it up for someone else",
+          "points": {
+            "people": 3
+          }
+        },
+        {
+          "text": "Make it look just right",
+          "points": {
+            "design": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "least-boring",
+      "text": "Which task sounds least boring?",
+      "options": [
+        {
+          "text": "Cleaning and checking data",
+          "points": {
+            "data": 3
+          }
+        },
+        {
+          "text": "Writing code from a plan",
+          "points": {
+            "build": 3
+          }
+        },
+        {
+          "text": "Answering questions all day",
+          "points": {
+            "people": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "odd-number",
+      "text": "A report shows a surprising number. You...",
+      "options": [
+        {
+          "text": "Dig in to see why",
+          "points": {
+            "data": 3,
+            "fix": 1
+          }
+        },
+        {
+          "text": "Check no tool made a mistake",
+          "points": {
+            "fix": 3
+          }
+        },
+        {
+          "text": "Ask who wrote it",
+          "points": {
+            "people": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "in-a-team",
+      "text": "In a team, you usually...",
+      "options": [
+        {
+          "text": "Do the careful detail work",
+          "points": {
+            "data": 2,
+            "fix": 1
+          }
+        },
+        {
+          "text": "Make the first version fast",
+          "points": {
+            "build": 3
+          }
+        },
+        {
+          "text": "Keep everyone talking",
+          "points": {
+            "people": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "website",
+      "text": "On a website you notice first...",
+      "options": [
+        {
+          "text": "Whether it feels nice",
+          "points": {
+            "design": 3
+          }
+        },
+        {
+          "text": "How it was built",
+          "points": {
+            "build": 2,
+            "fix": 1
+          }
+        },
+        {
+          "text": "Whether it is slow",
+          "points": {
+            "fix": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "subject",
+      "text": "Which school subject felt best?",
+      "options": [
+        {
+          "text": "Maths or statistics",
+          "points": {
+            "data": 3
+          }
+        },
+        {
+          "text": "The computer lab",
+          "points": {
+            "build": 3,
+            "fix": 1
+          }
+        },
+        {
+          "text": "Presenting in a group",
+          "points": {
+            "people": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "five-years",
+      "text": "In five years you want to be...",
+      "options": [
+        {
+          "text": "The one who knows what numbers say",
+          "points": {
+            "data": 3
+          }
+        },
+        {
+          "text": "The one who ships things",
+          "points": {
+            "build": 3,
+            "design": 1
+          }
+        },
+        {
+          "text": "The one everyone calls first",
+          "points": {
+            "people": 2,
+            "fix": 2
+          }
+        }
+      ]
+    }
+  ],
+  "careers": {
+    "data-analyst": {
+      "data": 5,
+      "design": 2,
+      "fix": 2,
+      "people": 2,
+      "build": 1
+    },
+    "web-developer": {
+      "build": 5,
+      "design": 4,
+      "fix": 2,
+      "data": 1,
+      "people": 1
+    },
+    "it-support": {
+      "fix": 5,
+      "people": 5,
+      "build": 2
+    }
+  }
+}

@@ -8,7 +8,7 @@ let cached = null;
 export function loadContent() {
   if (!cached) {
     const read = (f) => JSON.parse(readFileSync(dir + f, 'utf8'));
-    cached = validateContent({ skills: read('skills.json'), careers: read('careers.json') });
+    cached = validateContent({ skills: read('skills.json'), careers: read('careers.json'), compass: read('compass.json') });
   }
   return cached;
 }

@@ -26,9 +26,9 @@ const errs = (r, ids = skillIds) => validateRow(r, { skillIds: ids }).errors?.ma
 // ---- Files and seed ----------------------------------------------------------------------------------------------
 test('the skills and career files validate, and a broken graph is refused with a reason', () => {
   const { skills, careers, index } = loadContent();
-  assert.equal(skills.length, 5);
+  assert.equal(skills.length, 13);
   assert.equal(careers[0].id, 'data-analyst');
-  assert.equal(index.byId.size, 5);
+  assert.equal(index.byId.size, 13);
   const base = skills.map(({ paper, ...s }) => s);
   assert.throws(() => validateContent({ skills: base.map((s) => (s.id === 'statistics' ? { ...s, prereqs: ['ml-basics'] } : s)), careers: [] }), (e) => e instanceof ContentError && /cycle|Skill graph/.test(e.message));
   assert.throws(() => validateContent({ skills: base, careers: [{ id: 'x-y', name: 'Xy', summary: 'Ten chars at least.', required: ['nope'] }] }), /not in skills.json/);
