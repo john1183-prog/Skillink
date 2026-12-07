@@ -11,6 +11,11 @@
     ],
     "preferred": [
       "ml-basics"
+    ],
+    "work": [
+      "You collect data, clean it and check it is right.",
+      "You answer questions with tables and charts that people trust.",
+      "You explain what the numbers mean to people who decide."
     ]
   },
   {
@@ -24,6 +29,11 @@
     ],
     "preferred": [
       "web-accessibility"
+    ],
+    "work": [
+      "You turn a design into a page that works on any phone.",
+      "You write the code that makes buttons, forms and menus respond.",
+      "You find and fix what breaks, and keep the work safe in Git."
     ]
   },
   {
@@ -37,6 +47,11 @@
     ],
     "preferred": [
       "linux-basics"
+    ],
+    "work": [
+      "You listen to what is wrong and ask the next useful question.",
+      "You test one thing at a time until you find the fault.",
+      "You fix it, explain it kindly and write down what you did."
     ]
   }
 ]

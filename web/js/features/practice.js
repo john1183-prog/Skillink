@@ -1,99 +1,147 @@
-import { h, fromHTML } from '../core/dom.js';
-import { kvGet, kvSet, del } from '../core/db.js';
+import { h } from '../core/dom.js';
+import { skillById } from '../core/student.js';
+import { loadCatalog, loadPack } from '../core/catalog.js';
+import { addAnswer, addMinutes, clearSession, getLog, getSession, saveSession } from '../core/progress.js';
 import { queue } from '../core/sync.js';
-import { practiceSample } from '../data/sample.js';
+import { isCorrect, pickSession, prepare } from '../shared/practice.js';
+import { loading, offlineBox, errorBox, stateBox } from '../ui/kit.js';
 
-// Offline practice runner. Answers live on the device and are graded here, which is fine
-// because practice never awards a badge. Badge exams are graded by the server.
-export default async function practice({ params }) {
-  const exam = params.id === practiceSample.id ? practiceSample : null;
-  if (!exam) {
-    return {
-      el: h('section', { class: 'sheet' },
-        h('h1', null, 'Practice not found'),
-        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/exams' }, 'Back to exams'))),
-      title: 'Not found',
-    };
-  }
+const SIZE = 5;
+const TASTER = 3;
+const LETTERS = 'ABCD';
 
-  const qs = exam.questions;
-  const progressKey = 'practice-progress:' + exam.id;
-  let i = 0;
-  let answers = [];
-  // Never lose work: pick up where the person left off if they closed the app mid-quiz.
-  try {
-    const saved = await kvGet(progressKey);
-    if (saved && Array.isArray(saved.answers)) {
-      answers = saved.answers.slice(0, qs.length);
-      i = Math.min(Math.max(saved.i | 0, 0), qs.length - 1);
+// /practice/:skill and /try. Answers are graded on the device because practice never awards a badge. One question,
+// an instant reason, resumes where you stopped, ends with a summary. Works offline from the cached pack.
+export default function practice({ params, navigate }) {
+  return run({ skillId: params.skill, navigate, taster: false });
+}
+export const taster = ({ navigate }) => run({ skillId: null, navigate, taster: true });
+
+function run({ skillId, navigate, taster }) {
+  let dead = false;
+  const wrap = h('div', { class: 'q-wrap' }, loading());
+  const show = (...kids) => { if (!dead) wrap.replaceChildren(...kids); };
+  const back = (id) => (taster || !id ? '/' : '/skills/' + id);
+  const top = (id, right) => h('div', { class: 'q-top' }, h('a', { class: 'crumbs', href: back(id) }, 'Close'), right);
+  go().catch(() => show(top(skillId), errorBox('We could not open this practice.')));
+  return { el: wrap, title: 'Practice', chrome: false, paper: 'cream', destroy: () => { dead = true; }, focus: () => wrap.querySelector('h1') };
+
+  async function pickSkill(catalog) {
+    // The taster uses the first skill that has live questions, trying a few in career order.
+    const ids = [...new Set(catalog.careers.flatMap((c) => c.required))].slice(0, 4);
+    for (const id of ids) {
+      const r = await loadPack(id);
+      if (r.pack && r.pack.items.length) return { id, ...r };
     }
-  } catch {
-    /* start fresh */
-  }
-  const saveProgress = () => kvSet(progressKey, { i, answers }).catch(() => {});
-
-  const bar = h('div', { class: 'exam-bar glass' },
-    h('div', null, h('div', { class: 'bar-title' }, exam.title), h('div', { class: 'bar-sub' }, 'Practice · works offline')),
-    h('span', { class: 'bar-end' }, 'No badge'));
-  const sheet = h('section', { class: 'sheet' });
-  const foot = h('div', { class: 'exam-foot glass' });
-  const el = h('div', { class: 'exam' }, bar, sheet, foot);
-
-  const meter = (n) => h('div', { class: 'meter' }, h('div', { class: 'meter-fill', style: `width:${Math.round((n / qs.length) * 100)}%` }));
-
-  function paintQuestion() {
-    const q = qs[i];
-    const next = h('button', { class: 'btn', disabled: answers[i] == null, onclick: advance }, i === qs.length - 1 ? 'Finish' : 'Next');
-    const options = q.options.map((text, k) =>
-      h('label', { class: 'opt' },
-        h('input', { type: 'radio', name: 'answer', checked: answers[i] === k, onchange: () => { answers[i] = k; next.disabled = false; saveProgress(); } }),
-        text));
-    sheet.replaceChildren(
-      h('h1', { class: 'sr-only' }, exam.title),
-      h('p', { class: 'muted' }, `Question ${i + 1} of ${qs.length}`),
-      h('p', { class: 'q' }, q.text),
-      q.mathml ? fromHTML(q.mathml) : null,
-      h('div', { role: 'radiogroup', 'aria-label': 'Answers' }, options));
-    foot.replaceChildren(h('div', null, h('div', { class: 'bar-sub' }, `${i + 1} of ${qs.length}`), meter(i + 1)), next);
+    return null;
   }
 
-  function advance() {
-    if (i < qs.length - 1) {
-      i += 1;
-      saveProgress();
-      paintQuestion();
-      window.scrollTo(0, 0);
+  async function go() {
+    const { catalog } = await loadCatalog().then((c) => ({ catalog: c.catalog }));
+    if (!catalog) return show(top(skillId), offlineBox('This practice is not on this phone yet.'));
+    let id = skillId, res;
+    if (taster) {
+      res = await pickSkill(catalog);
+      if (!res) return show(top(null), stateBox('empty', 'No sample questions yet', 'We are still checking the first questions. Pick a career and look around meanwhile.', h('a', { class: 'btn', href: '/careers' }, 'Pick a career')));
+      id = res.id;
     } else {
-      finish();
+      if (!skillById(catalog, id)) return show(top(null), stateBox('empty', 'We could not find that skill', 'It may have been renamed.', h('a', { class: 'btn', href: '/' }, 'Back to Home')));
+      res = await loadPack(id);
     }
+    if (!res.pack) return show(top(id), navigator.onLine === false ? offlineBox('This skill\'s questions are not on this phone yet.') : errorBox('The questions would not load.'));
+    const skill = skillById(catalog, id);
+    const items = res.pack.items;
+    if (!items.length) return show(top(id), stateBox('empty', 'No practice questions are live yet', `A person checks every question before it appears. ${skill.name} has none live right now.`, h('a', { class: 'btn', href: '/skills/' + id }, 'Back to the skill')));
+    let session = taster ? null : await getSession(id);
+    // Questions that were reported or removed since the session began are dropped from it.
+    if (session) {
+      const keep = session.ids.map((q, k) => [q, k]).filter(([q]) => items.some((it) => it.id === q));
+      if (keep.length !== session.ids.length || session.results.length >= session.ids.length) session = null;
+    }
+    if (!session) {
+      const seed = (Date.now() & 0x7fffffff) >>> 0;
+      const log = taster ? [] : await getLog(id);
+      session = { seed, ids: pickSession(items, log, taster ? TASTER : SIZE, seed).map((it) => it.id), results: [], kinds: [] };
+      if (!taster) await saveSession(id, session);
+    }
+    play(id, skill, items, session, res.stale);
   }
 
-  async function finish() {
-    const score = qs.reduce((n, q, k) => n + (answers[k] === q.answer ? 1 : 0), 0);
-    try {
-      await kvSet('practice:' + exam.id, { score, total: qs.length, at: new Date().toISOString() });
-    } catch {
-      /* the result is still shown */
-    }
-    queue('practice_result', { examId: exam.id, score, total: qs.length });
-    del('kv', progressKey).catch(() => {});
-    const heading = h('h1', null, `You scored ${score} of ${qs.length}`);
-    sheet.replaceChildren(
-      heading,
-      h('p', { class: 'muted' }, 'Practice results stay on this device. Badge exams are graded on the server.'),
-      h('div', { class: 'rows' }, qs.map((q, k) =>
-        h('div', { class: 'row review' },
-          h('div', { class: 'grow' },
-            h('div', { class: 'name' }, q.text),
-            h('div', { class: 'muted' }, answers[k] === q.answer ? 'Correct. ' + q.why : `Answer: ${q.options[q.answer]}. ${q.why}`))))));
-    foot.replaceChildren(
-      h('a', { class: 'btn ghost', href: '/exams' }, 'Done'),
-      h('button', { class: 'btn', onclick: () => { i = 0; answers = []; saveProgress(); paintQuestion(); window.scrollTo(0, 0); } }, 'Try again'));
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }
+  function play(id, skill, items, session, stale) {
+    const qs = session.ids.map((qid, k) => prepare(items.find((it) => it.id === qid), session.seed + k));
+    const total = qs.length;
+    const draw = () => (session.results.length >= total ? summary() : question(session.results.length));
 
-  paintQuestion();
-  return { el, title: exam.title, paper: 'white', chrome: false };
+    function question(i) {
+      const q = qs[i];
+      const shownAt = Date.now();
+      const feedback = h('div', { 'aria-live': 'polite' });
+      const nextBtn = h('button', { class: 'btn sun main-sun', onclick: () => draw() }, i === total - 1 ? 'See how you did' : 'Next');
+      const submit = async (response) => {
+        const ok = isCorrect(q, response);
+        session.results.push(ok);
+        session.kinds.push(q.kind);
+        const at = Date.now();
+        if (!taster) {
+          await addAnswer(id, { id: q.id, ok, at, kind: q.kind });
+          await addMinutes(at, at - shownAt);
+          if (session.results.length < total) await saveSession(id, session);
+        }
+        feedback.replaceChildren(h('div', { class: 'verdict ' + (ok ? 'ok' : 'no') },
+          h('b', null, ok ? 'Correct' : 'Not quite'), h('p', null, q.why || 'No explanation has been written for this one.'),
+          !ok && q.kind === 'order' ? h('ol', null, q.order.map((k) => h('li', null, q.lines[k]))) : null,
+          q.sources[0] ? h('p', { class: 'src' }, 'Source: ' + q.sources[0]) : null), nextBtn);
+        nextBtn.focus({ preventScroll: false });
+      };
+      const body = q.kind === 'order' ? orderBody(q, submit) : choiceBody(q, submit);
+      const stem = h('h1', { class: 'q', tabindex: '-1' }, q.stem);
+      show(top(id, h('span', { class: 'muted' }, `${i + 1} of ${total}`)),
+        h('div', { class: 'meter wide', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(i), 'aria-label': 'Progress' },
+          h('div', { class: 'meter-fill', style: `width:${(i / total) * 100}%` })),
+        h('div', { class: 'q-card' },
+          h('p', { class: 'muted' }, taster ? 'One free question' : skill.name + ' · practice, works offline' + (stale ? ' · saved copy' : '')),
+          stem, q.code ? h('pre', { class: 'pre' }, q.code) : null, body, feedback));
+      stem.focus({ preventScroll: true });
+    }
+
+    function summary() {
+      const right = session.results.filter(Boolean).length;
+      if (!taster) { clearSession(id); queue('practice_result', { examId: id, score: right, total }); }
+      const again = async () => { session = null; await clearSession(id); go(); };
+      show(top(id), h('div', { class: 'q-card' },
+        h('h1', { class: 'q', tabindex: '-1' }, `You got ${right} of ${total}`),
+        h('p', null, taster ? 'That is how practice works: a question, then the reason. Pick a career to see what to learn first.' : 'Practice stays on this phone and never changes a badge. The exam is where you prove it.'),
+        taster
+          ? h('a', { class: 'btn sun main-sun', href: '/careers' }, 'Pick a career')
+          : h('div', null, h('button', { class: 'btn sun main-sun', onclick: again }, 'Practise more'), h('div', { class: 'actions' }, h('a', { class: 'btn ghost', href: '/skills/' + id }, 'Back to the skill'), h('a', { class: 'btn ghost', href: '/' }, 'Home')))));
+      wrap.querySelector('h1')?.focus({ preventScroll: true });
+    }
+    draw();
+  }
+}
+
+function choiceBody(q, submit) {
+  const box = h('div', { role: 'group', 'aria-label': 'Answers' });
+  const buttons = q.options.map((text, k) => h('button', { class: 'choice', onclick: () => {
+    // Colour is never the only signal: the right answer and a wrong pick also say so in words.
+    buttons.forEach((b, j) => { b.disabled = true; if (j === q.correct) { b.classList.add('right'); b.append(h('span', { class: 'flag' }, 'Right answer')); } else if (j === k) { b.classList.add('wrong'); b.append(h('span', { class: 'flag' }, 'Your pick')); } });
+    submit(k);
+  } }, h('span', { class: 'mk' }, LETTERS[k]), text));
+  box.append(...buttons);
+  return box;
+}
+
+// Order questions: tap the lines in the order they belong; tap a placed line to take it back; then Check.
+function orderBody(q, submit) {
+  const placed = [];
+  const list = h('ol');
+  const pool = h('div');
+  const check = h('button', { class: 'btn', disabled: true, onclick: () => { check.disabled = true; pool.querySelectorAll('button').forEach((b) => { b.disabled = true; }); list.querySelectorAll('button').forEach((b) => { b.disabled = true; }); submit([...placed]); } }, 'Check');
+  const paint = () => {
+    list.replaceChildren(...placed.map((k) => h('li', null, h('button', { class: 'link', onclick: () => { placed.splice(placed.indexOf(k), 1); paint(); } }, q.lines[k]))));
+    pool.replaceChildren(...q.lines.map((l, k) => (placed.includes(k) ? null : h('button', { class: 'choice', onclick: () => { placed.push(k); paint(); } }, l))));
+    check.disabled = placed.length !== q.lines.length;
+  };
+  paint();
+  return h('div', null, h('p', { class: 'muted' }, 'Tap the steps in order. Tap a placed step to take it back.'), pool, h('div', { class: 'placed', 'aria-label': 'Your order' }, list), h('div', { class: 'actions' }, check));
 }

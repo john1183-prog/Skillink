@@ -41,6 +41,7 @@ export function validateContent({ skills, careers, compass }) {
     seenCareer.add(c?.id);
     if (!text(c?.name, 2, 60)) problems.push(`Career ${c?.id}: name must be 2 to 60 characters.`);
     if (!text(c?.summary, 10, 200)) problems.push(`Career ${c?.id}: summary must be 10 to 200 characters.`);
+    if (c?.work !== undefined && !(Array.isArray(c.work) && c.work.length === 3 && c.work.every((l) => text(l, 10, 120)))) problems.push(`Career ${c?.id}: work must be three lines of 10 to 120 characters.`);
     const req = c?.required, pref = c?.preferred ?? [];
     if (!Array.isArray(req) || !req.length) problems.push(`Career ${c?.id}: list at least one required skill.`);
     if (!Array.isArray(pref)) problems.push(`Career ${c?.id}: preferred must be a list.`);

@@ -12,7 +12,7 @@ export const publicCatalog = () => {
   const { skills, careers, compass } = loadContent();
   return {
     skills: skills.map(({ id, name, summary, importance, prereqs, paper, learn }) => ({ id, name, summary, importance, prereqs, paper, ...(learn ? { learn } : {}) })),
-    careers: careers.map(({ id, name, summary, required, preferred }) => ({ id, name, summary, required, preferred: preferred ?? [] })),
+    careers: careers.map(({ id, name, summary, required, preferred, work }) => ({ id, name, summary, required, preferred: preferred ?? [], work: work ?? [] })),
     compass,
   };
 };
