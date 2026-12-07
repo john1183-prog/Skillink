@@ -32,6 +32,14 @@ jobs:
       - run: pip install playwright pillow && playwright install --with-deps chromium
       - run: python3 tools/flows.py
       - run: python3 tools/content.py
+      # The learning surface (chat 6): every screen at eight widths with the four checks and the no-text-under-12-px check, the Compass
+      # in under 90 seconds, practice with the network cut, resume, sign-out wipe, keyboard only, slow 4G with the CPU slowed 4 times.
+      - run: python3 tools/learning.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learning-screens
+          path: /tmp/learning
   # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
   webcrypto:
     runs-on: ubuntu-latest
