@@ -159,10 +159,11 @@ try:
 
         # Sign-out wipes local progress (shared phones).
         c3 = b.new_context(viewport={'width': 390, 'height': 800}); p3 = c3.new_page()
-        sign_in(p3, 'shared@example.com'); p3.goto(BASE + '/careers'); p3.wait_for_selector('.big-row'); p3.locator('.big-row').first.click(); p3.get_by_role('button', name='Choose this career').click(); p3.wait_for_selector('.ring')
+        sign_in(p3, 'shared@example.com'); p3.goto(BASE + '/'); p3.wait_for_selector('.band-title'); sheet(p3, 'home-newvisitor')
+        check('a signed-in learner with no career sees Home, new visitor, not the landing page', 'Welcome to Skillink' in p3.locator('.band-title').inner_text())
+        p3.goto(BASE + '/careers'); p3.wait_for_selector('.big-row'); p3.locator('.big-row').first.click(); p3.get_by_role('button', name='Choose this career').click(); p3.wait_for_selector('.ring')
         p3.locator('.btn.sun.main-sun').click(); p3.wait_for_selector('.choice'); answer_one(p3, 0)
         before = idb_count(p3); check('progress is on the device before sign-out', any(str(k).startswith('p:') for k in before.get('kv', [])), str(before))
-        sheet(p3, 'home-newvisitor-signedin') if False else None
         p3.goto(BASE + '/settings'); p3.wait_for_selector('h1'); p3.get_by_role('button', name='Sign out').first.click(); p3.wait_for_timeout(900)
         after = idb_count(p3); check('sign-out wipes progress, the outbox and cached packs', not any(str(k).startswith('p:') for k in after.get('kv', [])) and not after.get('outbox') and not after.get('packs'), str(after))
         p3.goto(BASE + '/careers'); p3.wait_for_selector('.big-row'); check('the next person sees no "Yours" career', p3.locator('.tag.good').count() == 0)
