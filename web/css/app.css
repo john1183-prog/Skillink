@@ -331,3 +331,29 @@ body[data-paper="cream"] .sheet { background-image: url(/img/grain.png); backgro
 .choice .flag { margin-left: auto; padding-left: 8px; font: 600 12px var(--font-ui); white-space: nowrap; }
 .choice.right .flag { color: var(--good); }
 .choice.wrong .flag { color: var(--bad); }
+
+/* Exam runner (chat 7b). White paper, one question at a time, a quiet timer: no colour change, no motion. */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.exam { max-width: 680px; margin: 0 auto; padding: 0 12px 48px; }
+.x-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 6px; background: var(--glass-flat); border-bottom: 1px solid var(--paper-line); }
+.x-brand { font: 600 15px var(--font-ui); color: var(--ink); margin-right: auto; }
+.x-save { font: 400 13px var(--font-ui); color: var(--text-3); }
+.x-timer { font: 600 22px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink); min-width: 4.5ch; text-align: right; }
+.x-banner { margin: 12px 0 0; padding: 12px 14px; border: 1.5px dashed var(--warn); border-radius: 14px; color: var(--warn); font: 500 15px/1.45 var(--font-ui); }
+.x-banner[hidden] { display: none; }
+.x-count { font: 400 14px var(--font-ui); color: var(--text-3); }
+.x-tools { margin-top: 16px; }
+.x-nav { justify-content: space-between; }
+.x-nav .x-review { margin-left: auto; }
+.btn.small { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+.choice.on { border-width: 3px; background: #e8eef8; }
+.choice.on::after { content: "Chosen"; margin-left: auto; font: 600 12px var(--font-ui); color: var(--ink); }
+.x-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--paper-line); font: inherit; text-align: left; cursor: pointer; }
+.x-tag { flex: none; padding: 4px 10px; border: 1.5px solid var(--ink); border-radius: var(--r-pill); font: 600 12px var(--font-ui); color: var(--ink); }
+.x-tag.done { background: var(--ink); color: var(--on-ink); }
+.x-tag.mark { border-style: dashed; }
+.xt { margin-top: 18px; } .xt summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--ink); }
+ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li { padding-left: 4px; } ul.plain li + li { margin-top: 8px; } ul.plain + p { margin-top: 14px; }
+.note:empty { display: none; }
+@media (min-width: 1024px) { .exam { max-width: 760px; } }

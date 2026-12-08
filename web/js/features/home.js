@@ -47,7 +47,7 @@ function roadmapHome({ rm, step: next, catalog }) {
   // "Start" only for a skill with no practice yet; one already under way says so.
   if (next && next.kind === 'next' && rm.states[next.skillId] !== 'not_started') label.next = rm.states[next.skillId] === 'ready' ? 'Practise or take the exam' : 'Keep practising';
   const main = next
-    ? h('a', { class: 'btn sun main-sun', href: next.kind === 'exam' || next.kind === 'renew' ? '/skills/' + next.skillId : '/practice/' + next.skillId }, label[next.kind] + (nextName ? ': ' + nextName : ''))
+    ? h('a', { class: 'btn sun main-sun', href: next.kind === 'exam' && next.attemptId ? '/exam/run/' + next.attemptId : next.kind === 'exam' || next.kind === 'renew' ? '/skills/' + next.skillId : '/practice/' + next.skillId }, label[next.kind] + (nextName ? ': ' + nextName : ''))
     : h('p', { class: 'good-line' }, 'Every required skill is verified.');
   const row = (k) => h('a', { class: 'big-row', href: '/skills/' + k.id },
     h('div', { class: 'grow' }, h('b', null, k.name), h('span', { class: 'sub-line' }, k.summary)), stateTag(k.state));

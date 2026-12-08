@@ -28,7 +28,8 @@ export default async function skill({ params }) {
       : h('div', { class: 'fact' }, h('b', null, `${ev.answered} answered`), `. Right in your last ${Math.min(ev.answered, READY.window)}: ${pct}%. `,
         ev.ready ? 'You look ready for the exam. That is advice, not a rule: you can take it any time.' : `Ready shows at ${READY.accuracy * 100}% over ${READY.window} answers. It is advice, not a rule.`),
     h('h2', { class: 'sub' }, 'Badge exam'),
-    h('p', { class: 'muted' }, 'You can take the exam at any time, signed in. Exams open in an upcoming update, so keep practising for now.'),
+    h('p', { class: 'muted' }, 'You can take the exam at any time, signed in. It is graded by us, and a lost connection will not lose your answers.'),
+    h('div', { class: 'actions' }, h('a', { class: 'btn ' + (ev.ready ? 'sun' : 'ghost'), href: '/exam/' + k.id }, 'Take the badge exam')),
     k.learn
       ? h('div', { class: 'fact' }, h('b', null, 'Free to learn: '),
         h('a', { class: 'inline', href: k.learn.url, target: '_blank', rel: 'noopener noreferrer' }, k.learn.label),

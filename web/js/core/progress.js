@@ -55,6 +55,8 @@ export async function sessionsInProgress() {
   return out;
 }
 
+// The exam in progress on this device, if its window has not closed; the exam screens write it (core/exam-store.js).
+export async function getOpenExam(now = Date.now()) { const o = await read('p:x:open', null); return o && o.until > now ? o : null; }
 export const getCompass = () => read(K.compass, null);
 export const setCompass = (answers) => write(K.compass, answers);
 
