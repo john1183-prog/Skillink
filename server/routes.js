@@ -8,6 +8,7 @@ import { staffSession } from './lib/guards.js';
 import { contentReport, decide, importCsv, listItems, reviewNext, sentBackCsv } from './content/items.js';
 import { practicePack, publicCatalog } from './content/practice.js';
 import { loadContent } from './content/load.js';
+import { reportQuestion } from './exam/report.js';
 import { attemptResult, eligibility, getAttempt, getExtraTime, listAttempts, openContest, replyToHold, saveAnswers, setExtraTime, startAttempt, submitAttempt } from './exam/engine.js';
 import { POLICY } from './exam/policy.js';
 import { logError } from './lib/log.js';
@@ -393,6 +394,13 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, 201, openContest(ctx, user, params.id, body.note));
     },
 
+    async attemptReport({ req, res, params, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const body = await readJson(req, 4096);
+      const out = reportQuestion(ctx, user, params.id, body);
+      sendJson(res, out.repeat ? 200 : 201, { ok: true });
+    },
+
     async attemptHoldReply({ req, res, params, session }) {
       const { user } = needRole({ session }, 'candidate');
       const body = await readJson(req, 16_384);
@@ -444,6 +452,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/attempts/:id/result', handlers.attemptResult],
     ['POST', '/api/v1/attempts/:id/contest', handlers.attemptContest],
     ['POST', '/api/v1/attempts/:id/hold-reply', handlers.attemptHoldReply],
+    ['POST', '/api/v1/attempts/:id/report', handlers.attemptReport],
     ['GET', '/api/v1/me/extra-time', handlers.extraTimeGet],
     ['PUT', '/api/v1/me/extra-time', handlers.extraTimePut],
   ].map(([method, path, handler]) => ({ method, path, handler, ...compile(path) }));

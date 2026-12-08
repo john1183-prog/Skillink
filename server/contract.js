@@ -75,6 +75,7 @@ export const ENDPOINTS = [
   E('attempts.result', 'GET', '/api/v1/attempts/:id/result', 'candidate', 'owner', 5, true, '', '200 { state, passed?, score?, topicsToReview, nextAttemptAt?, badgeId?, hold?: { state } }. Never the questions.', ['not_graded 409']),
   E('attempts.contest', 'POST', '/api/v1/attempts/:id/contest', 'candidate', 'owner', 5, true, '{ note }', '201 { contestId, state: "open" }', ['bad_note 400', 'not_final 409', 'contest_window_closed 409 (14 days)', 'already_contested 409']),
   E('attempts.holdReply', 'POST', '/api/v1/attempts/:id/hold-reply', 'candidate', 'owner', 5, true, '{ note }', '200 { ok }', ['bad_note 400', 'no_open_hold 409']),
+  E('attempts.report', 'POST', '/api/v1/attempts/:id/report', 'candidate', 'owner', 7, true, '{ itemId, note? }', '201 { ok } (200 { ok } when this person already reported that question). At most 3 per attempt and 10 a day; a second different reporter takes the question out of the bank (E70).', ['bad_report 400', 'bad_note 400', 'attempt_closed 409', 'too_many_reports 429']),
   E('extraTime.get', 'GET', '/api/v1/me/extra-time', 'candidate', 'self', 5, true, '', '200 { percent, options: [0, 25, 50, 100] }'),
   E('extraTime.put', 'PUT', '/api/v1/me/extra-time', 'candidate', 'self', 5, true, '{ percent: 0 | 25 | 50 | 100 }', '200 { percent, options }. No reason is asked. It applies to papers started after the change, and never shows on a badge or to a recruiter (E56).', ['bad_percent 400']),
   // Passport and sharing

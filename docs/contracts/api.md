@@ -244,6 +244,15 @@ Response: 200 { ok }
 
 Errors: `bad_note 400`, `no_open_hold 409`
 
+### POST /api/v1/attempts/:id/report
+Who: candidate (candidate). Ownership: owner. Built.
+
+Request: `{ itemId, note? }`
+
+Response: 201 { ok } (200 { ok } when this person already reported that question). At most 3 per attempt and 10 a day; a second different reporter takes the question out of the bank (E70).
+
+Errors: `bad_report 400`, `bad_note 400`, `attempt_closed 409`, `too_many_reports 429`
+
 ### GET /api/v1/me/extra-time
 Who: candidate (candidate). Ownership: self. Built.
 

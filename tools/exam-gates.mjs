@@ -71,7 +71,9 @@ async function load(think = [300, 1200], gated = true) {
     row('start', starts); row('save', saves); row('submit', submits);
     const p95 = p(saves, 0.95);
     console.log(`bad responses: ${bad}; answer save p95 ${p95.toFixed(1)} ms${gated ? ' (gate: under 100 ms)' : ' (stress number, not gated)'}`);
-    return bad === 0 && (!gated || p95 < 100);
+    const ok = bad === 0 && (!gated || p95 < 100);
+    if (!ok) why(`${gated ? 'load' : 'stress'}: ${bad} bad responses, answer save p95 ${p95.toFixed(1)} ms (gate ${gated ? 'under 100 ms' : 'none, only bad responses fail it'})`);
+    return ok;
   } finally { child.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -117,10 +119,14 @@ async function kill() {
     let marked = 0;
     for (let i = 0; i < N; i++) { const r = await calls[i]('POST', `/api/v1/attempts/${ids[i]}/submit`); if (r.status === 200 && ['final', 'held'].includes(r.json.state)) marked++; }
     console.log(`integrity_check: ${integrity}; acknowledged answers lost: ${lost}; changed: ${older}; attempts resumed and marked after restart: ${marked}/${N}`);
-    return integrity === 'ok' && lost === 0 && older === 0 && marked === N;
+    const ok = integrity === 'ok' && lost === 0 && older === 0 && marked === N;
+    if (!ok) why(`kill: integrity ${integrity}, lost ${lost}, changed ${older}, marked ${marked}/${N}`);
+    return ok;
   } finally { child.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }); }
 }
 
+// A failing gate says why on the log and as a workflow annotation, which the GitHub API returns without the raw log.
+const why = (text) => { console.log(`GATE FAILED: ${text}`); console.log(`::error title=exam-gates::${text}`); };
 const results = [];
 if (mode === 'load' || mode === 'all') { console.log('== 200 concurrent attempts, paced like fast candidates =='); results.push(await load()); }
 if (mode === 'stress' || mode === 'all') { console.log('== stress: the same 200 with no pause at all (not gated) =='); results.push(await load([0, 0], false)); }

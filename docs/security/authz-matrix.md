@@ -51,6 +51,7 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | GET /api/v1/attempts/:id/result |  | ✓ |  |  |  |  | owner |
 | POST /api/v1/attempts/:id/contest |  | ✓ |  |  |  |  | owner |
 | POST /api/v1/attempts/:id/hold-reply |  | ✓ |  |  |  |  | owner |
+| POST /api/v1/attempts/:id/report |  | ✓ |  |  |  |  | owner |
 | GET /api/v1/me/extra-time |  | ✓ |  |  |  |  | self |
 | PUT /api/v1/me/extra-time |  | ✓ |  |  |  |  | self |
 | GET /api/v1/passport |  | ✓ |  |  |  |  | self |
