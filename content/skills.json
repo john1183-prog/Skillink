@@ -86,7 +86,13 @@
     "summary": "Save work in commits, work on branches and share changes without losing anyone's work.",
     "importance": 3,
     "prereqs": [],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://git-scm.com/book/en/v2",
+      "label": "Pro Git, the free book",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-07"
+    }
   },
   {
     "id": "web-accessibility",
@@ -96,7 +102,13 @@
     "prereqs": [
       "html-css"
     ],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://www.w3.org/WAI/fundamentals/accessibility-intro/",
+      "label": "W3C: Introduction to web accessibility",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-07"
+    }
   },
   {
     "id": "troubleshooting",
