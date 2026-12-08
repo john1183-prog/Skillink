@@ -40,6 +40,15 @@ jobs:
         with:
           name: learning-screens
           path: /tmp/learning
+      # The exam gate and runner (chat 7b): every exam screen at eight widths with the four checks, taps to the first question,
+      # saved on the phone in under 100 ms, offline then reload then reconnect, the grace countdown, Mark, Report, contest,
+      # no blocking, no key on the phone, sign-out wipe, slow CPU on slow 4G. Runs against the stamped build, as a phone gets it.
+      - run: python3 tools/exam.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exam-screens
+          path: /tmp/exam
   # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
   webcrypto:
     runs-on: ubuntu-latest

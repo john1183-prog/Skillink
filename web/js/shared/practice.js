@@ -58,7 +58,7 @@ export function evidence(log) {
 
 // Ruling 10: one button, chosen in this order.
 export function nextStep({ exam = null, practice = null, expiring = null, next = null } = {}) {
-  if (exam) return { kind: 'exam', skillId: exam.skillId };
+  if (exam) return { kind: 'exam', skillId: exam.skillId, ...(exam.attemptId ? { attemptId: exam.attemptId } : {}) };
   if (practice) return { kind: 'practice', skillId: practice.skillId };
   if (expiring) return { kind: 'renew', skillId: expiring };
   if (next) return { kind: 'next', skillId: next };
