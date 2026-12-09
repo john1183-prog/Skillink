@@ -60,7 +60,13 @@
       "python-basics",
       "statistics"
     ],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://developers.google.com/machine-learning/crash-course",
+      "label": "Machine Learning Crash Course (Google)",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-10-27"
+    }
   },
   {
     "id": "html-css",
@@ -68,7 +74,13 @@
     "summary": "Structure a page with HTML and style it with CSS so it reads well on a phone and a laptop.",
     "importance": 5,
     "prereqs": [],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content",
+      "label": "Structuring content with HTML (MDN)",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-09"
+    }
   },
   {
     "id": "javascript-basics",
@@ -78,7 +90,13 @@
     "prereqs": [
       "html-css"
     ],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting",
+      "label": "Dynamic scripting with JavaScript (MDN)",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-08"
+    }
   },
   {
     "id": "git-basics",
