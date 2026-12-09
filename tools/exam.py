@@ -166,6 +166,68 @@ with sync_playwright() as p:
     sheet(browser, 'result-notyet', stub({'state': 'final', 'passed': False, 'score': 55, 'topicsToReview': ['Calculations', 'Core concepts'], 'nextAttemptAt': int(time.time() * 1000) + 3 * 86400000, 'contestUntil': int(time.time() * 1000) + 14 * 86400000}))
     sheet(browser, 'result-held', stub({'state': 'held', 'topicsToReview': [], 'hold': {'state': 'open', 'replied': False}}))
 
+    # -- section 14 checks for chat 7: every control has a name, text at 200%, the network cut at question 7, tab hidden logged only
+    ROLES = {'button', 'link', 'textbox', 'checkbox', 'radio', 'combobox', 'switch', 'tab', 'menuitem', 'spinbutton', 'slider', 'searchbox', 'option', 'DisclosureTriangle'}
+    def names(pg, label):
+        cdp = pg.context.new_cdp_session(pg); cdp.send('Accessibility.enable'); tree = cdp.send('Accessibility.getFullAXTree')['nodes']
+        seen = [n for n in tree if not n.get('ignored') and n.get('role', {}).get('value') in ROLES]
+        bad = [n['role']['value'] for n in seen if not (n.get('name', {}).get('value') or '').strip()]
+        check(f'{label}: every control has an accessible name ({len(seen)} controls)', seen and not bad, str(bad[:5]))
+    for label, setup in (('gate', setup_gate), ('question', setup_q), ('review', setup_review), ('report form', lambda pg: (setup_q(pg), pg.get_by_role('button', name='Report this question').click(), pg.wait_for_selector('#rn'))), ('result', stub({'state': 'final', 'passed': False, 'score': 55, 'topicsToReview': ['Calculations'], 'nextAttemptAt': int(time.time() * 1000) + 3 * 86400000, 'contestUntil': int(time.time() * 1000) + 14 * 86400000}))):
+        ns = browser.new_context(viewport={'width': 390, 'height': 800}); npg = ns.new_page(); setup(npg); npg.wait_for_timeout(300); names(npg, label); ns.close()
+
+    # Text at 200%: every size in the app is in px, so the browser's text-size setting cannot be emulated by changing the root size.
+    # Instead every element's computed font size is doubled (what Firefox "zoom text only" and an Android font scale do), and the
+    # layout is checked. Page zoom to 200% is the same as a viewport half as wide, which the eight widths already cover.
+    BIG = '() => { const all = [...document.querySelectorAll("body *")].filter((e) => !e.dataset.big); const sz = all.map((e) => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => { e.dataset.big = "1"; e.style.setProperty("font-size", sz[i] * 2 + "px", "important"); }); }'  # idempotent: an element that stays between screens is doubled once
+    def big_ok(z, label):
+        z.evaluate(BIG); z.wait_for_timeout(300); z.screenshot(path=OUT + '/' + label.replace('%', '').replace(' ', '-').replace('@', '') + '.png')
+        wide = z.evaluate('() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getBoundingClientRect().width > 0).slice(0, 4).map((e) => e.tagName.toLowerCase() + "." + e.className + " " + Math.round(e.getBoundingClientRect().right) + ">" + window.innerWidth + " " + (e.textContent || "").slice(0, 30))')
+        check(f'{label}: no sideways scroll', z.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth'), str(wide))
+        clip = z.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
+    def zoomed(w):
+        zc = browser.new_context(viewport={'width': w, 'height': 800}); z = zc.new_page(); sign_in(z, f'z{w}{int(time.time()*1000)}@example.com')
+        z.goto(BASE + '/exam/python-basics'); z.wait_for_selector('text=Start the exam')
+        base = z.evaluate('() => parseFloat(getComputedStyle(document.querySelector("h1, h2, p")).fontSize)')
+        big_ok(z, f'200% text @{w} gate')
+        grown = z.evaluate('() => parseFloat(getComputedStyle(document.querySelector("h1, h2, p")).fontSize)')
+        check(f'200% text @{w}: the text really is twice as big (the check is not vacuous)', abs(grown - 2 * base) < 0.6, f'{base} -> {grown}')
+        z.get_by_role('button', name='Start the exam').click(timeout=5000); z.wait_for_selector('.q-card'); z.wait_for_timeout(300); big_ok(z, f'200% text @{w} question')
+        z.locator('.choice').first.click(timeout=5000); z.wait_for_timeout(300)
+        z.get_by_role('button', name='Review and submit').click(timeout=5000); z.wait_for_selector('text=Submit exam'); big_ok(z, f'200% text @{w} review')
+        over = z.evaluate('''() => { const bad = []; document.querySelectorAll(".x-row").forEach((row, n) => { const name = row.querySelector(".grow b"); const r = document.createRange(); r.selectNodeContents(name); const T = r.getBoundingClientRect(); [...row.querySelectorAll(".x-tag")].forEach((tag) => { const B = tag.getBoundingClientRect(); if (T.left < B.right - 1 && B.left < T.right - 1 && T.top < B.bottom - 1 && B.top < T.bottom - 1) bad.push("row " + (n + 1)); }); }); return bad; }''')  # the text's own box, because a word can spill out of its narrow container
+        check(f'200% text @{w} review: the rows do not overlap (a name and its tag)', not over, str(over[:3]))
+        z.get_by_role('button', name='Submit exam').click(timeout=5000); z.wait_for_url(re.compile('/exam/result/'), timeout=8000)
+        check(f'200% text @{w}: Review and Submit could be tapped with text at 200%', True)
+        zc.close()
+    for w in (320, 390, 1280): zoomed(w)
+
+    c7 = browser.new_context(viewport={'width': 390, 'height': 800}, service_workers='allow'); k = c7.new_page(); sign_in(k, 'cat@example.com')
+    k.goto(BASE + '/exam/python-basics'); k.get_by_role('button', name='Start the exam').click(); k.wait_for_selector('.x-bar')
+    k.evaluate('() => navigator.serviceWorker.ready.then(() => 1)')
+    for _ in range(6): answer(k, 0); k.wait_for_timeout(250); k.get_by_role('button', name='Next').click(); k.wait_for_timeout(150)
+    check('network cut: question 7 is on screen', k.locator('.x-count').inner_text() == 'Question 7 of 10', k.locator('.x-count').inner_text())
+    c7.set_offline(True); k.wait_for_timeout(300)
+    for _ in range(3): answer(k, 0); k.wait_for_timeout(250); k.get_by_role('button', name='Next').click(); k.wait_for_timeout(150)
+    nodigits = lambda t: re.sub(r'\d', '#', t)  # the banner counts down, so compare it without its digits
+    before = nodigits(k.locator('.x-banner').inner_text()) if k.locator('.x-banner').is_visible() else ''
+    k.evaluate("() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); }"); k.wait_for_timeout(1200)
+    k.evaluate("() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); document.dispatchEvent(new Event('visibilitychange')); }"); k.wait_for_timeout(600)
+    after = nodigits(k.locator('.x-banner').inner_text()) if k.locator('.x-banner').is_visible() else ''
+    check('tab hidden: nothing is shown to the candidate (no dialog, no toast, banner unchanged)', before == after and k.locator('[role=dialog], [role=alertdialog], .toast').count() == 0, f'{before!r} {after!r}')
+    keys = k.evaluate("() => ['F11', 'Escape', 'F5'].map((key) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; })")
+    check('fullscreen and navigation keys are not blocked', not any(keys), str(keys))
+    c7.set_offline(False); k.wait_for_timeout(6000)
+    aid = db("SELECT id FROM attempts WHERE user_id = (SELECT id FROM users WHERE email = 'cat@example.com')")[0][0]
+    held = db('SELECT COUNT(*) FROM answers WHERE attempt_id = ?', aid)[0][0]
+    check('network cut at question 7: all 9 answers are on the server after reconnecting', held == 9, str(held))
+    sig = db('SELECT signals FROM attempts WHERE id = ?', aid)[0][0]
+    check('tab hidden: the server logged the count', '"tabHidden":1' in sig.replace(' ', ''), sig)
+    k.reload(); k.wait_for_selector('.x-bar'); k.wait_for_timeout(500)
+    back = k.locator('.x-count').inner_text(); k.get_by_role('button', name='Previous').click(); k.wait_for_timeout(200)
+    check('network cut at question 7: reload resumes on question 10, the answer before it is kept and the attempt is intact', back == 'Question 10 of 10' and answered_on_screen(k) and db('SELECT state FROM attempts WHERE id = ?', aid)[0][0] in ('issued', 'in_progress'), back)
+    c7.close()
+
     # -- slow CPU on slow 4G: from tapping Start to a question on screen
     s = browser.new_context(viewport={'width': 390, 'height': 800}); sp = s.new_page(); sign_in(sp, 'slow@example.com'); sp.goto(BASE + '/exam/python-basics'); sp.wait_for_selector('text=Start the exam')
     cdp = s.new_cdp_session(sp); cdp.send('Emulation.setCPUThrottlingRate', {'rate': 4}); cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 150, 'downloadThroughput': 1.6e6 / 8, 'uploadThroughput': 750e3 / 8})
