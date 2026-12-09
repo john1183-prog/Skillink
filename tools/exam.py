@@ -40,6 +40,15 @@ def four(pg, label):
     clip = pg.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
     sm = pg.evaluate(JS['SMALL']); check(f'{label}: text at least 12 px', not sm, str(sm[:3]))
     m = pg.evaluate(JS['MOTION']); check(f'{label}: motion within 4b', m['loops'] == 0 and not m['bad'], str(m))
+def answer(pg, k=0):
+    """Answers the question on screen the way a person would, whatever its kind (a paper is drawn at random, so any position can
+    hold an order question): tap choice k, or place every step. Returns the kind."""
+    if pg.locator('.placed').count():
+        while pg.locator('.q-card .choices .choice').count(): pg.locator('.q-card .choices .choice').first.click()
+        return 'order'
+    pg.locator('.choice').nth(k).click(); return 'choice'
+def answered_on_screen(pg): return pg.locator('.choice.on').count() >= 1  # one chosen option, or the placed steps of an order question
+
 def sheet(browser, name, setup, path_ok=None):
     """Renders one screen at every width and stitches a contact sheet; runs the four checks at each."""
     shots = []
@@ -77,16 +86,16 @@ with sync_playwright() as p:
     # -- saved on the phone in under 100 ms
     page.evaluate('''() => { window.__t = null; const s = document.querySelector('.x-save'); document.addEventListener('click', () => { window.__c = performance.now(); }, true);
       new MutationObserver(() => { if (window.__t === null && window.__c && /on this phone|^Saved$/.test(s.textContent)) window.__t = performance.now() - window.__c; }).observe(s, { childList: true, characterData: true, subtree: true }); }''')
-    page.locator('.choice').nth(1).click(); page.wait_for_timeout(500)
+    answer(page, 1); page.wait_for_timeout(500)
     t = page.evaluate('() => window.__t'); check('an answer is saved on the phone in under 100 ms', t is not None and t < 100, str(t))
     # -- copy and paste and the context menu are never blocked
     blocked = page.evaluate('''() => ['copy', 'cut', 'paste', 'contextmenu', 'selectstart'].filter((n) => { const e = new Event(n, { bubbles: true, cancelable: true }); document.querySelector('.q').dispatchEvent(e); return e.defaultPrevented; })''')
     check('copy, paste, context menu and selection are not blocked', not blocked and page.evaluate('() => getComputedStyle(document.querySelector(".q")).userSelect') != 'none', str(blocked))
     # -- Mark persists across a reload, and the key never reaches the phone
     page.get_by_role('button', name='Mark for review').click(); page.wait_for_timeout(300)
-    page.get_by_role('button', name='Next').click(); page.locator('.choice').nth(0).click(); page.wait_for_timeout(300)
+    page.get_by_role('button', name='Next').click(); answer(page, 0); page.wait_for_timeout(300)
     page.reload(); page.wait_for_selector('.x-bar'); page.wait_for_timeout(500)
-    check('reload resumes on the same question with the answer kept', page.locator('.x-count').inner_text() == 'Question 2 of 10' and page.locator('.choice.on').count() == 1)
+    check('reload resumes on the same question with the answer kept', page.locator('.x-count').inner_text() == 'Question 2 of 10' and answered_on_screen(page))
     page.get_by_role('button', name='Previous').click(); check('Mark survives a reload', page.get_by_role('button', name='Marked').count() == 1)
     dump = page.evaluate('''() => new Promise((res) => { const r = indexedDB.open(indexedDB.databases ? 'skillink' : 'skillink'); r.onerror = () => res('ERR'); r.onsuccess = () => { const d = r.result; const names = [...d.objectStoreNames]; const out = []; let n = names.length; if (!n) return res(''); names.forEach((s) => { const q = d.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { out.push(JSON.stringify(q.result)); if (!--n) res(out.join('')); }; }); }; })''')
     check('nothing of the answer key is on the phone', 'KEY-SECRET' not in dump and 'answer_key' not in dump and 'explanation' not in dump and 'item-python-basics' in dump, dump[:80])
@@ -97,19 +106,19 @@ with sync_playwright() as p:
     # -- offline: answers are kept, the banner says so, a reload offline resumes, and reconnecting uploads
     page.evaluate('() => navigator.serviceWorker.ready.then(() => 1)'); page.reload(); page.wait_for_selector('.x-bar'); page.wait_for_function('() => navigator.serviceWorker.controller', timeout=8000)
     ctx.set_offline(True); page.wait_for_timeout(200)
-    page.get_by_role('button', name='Next').click(); page.get_by_role('button', name='Next').click(); page.locator('.choice').nth(2).click(); page.wait_for_timeout(2500)
+    page.get_by_role('button', name='Next').click(); page.get_by_role('button', name='Next').click(); answer(page, 2); page.wait_for_timeout(2500)
     check('offline: banner says answers are saved on the phone', page.locator('.x-banner').is_visible() and 'saved on this phone' in page.locator('.x-banner').inner_text().lower(), page.locator('.x-banner').inner_text())
     page.screenshot(path=f'{OUT}/q-offline.png')
     page.reload(); page.wait_for_selector('.x-bar', timeout=8000); page.wait_for_timeout(600)
-    check('offline: reloading the page resumes the exam', page.locator('.x-count').count() == 1 and page.locator('.choice.on').count() == 1)
+    check('offline: reloading the page resumes the exam', page.locator('.x-count').count() == 1 and answered_on_screen(page))
     ctx.set_offline(False); page.wait_for_timeout(5000)
-    held = db("SELECT COUNT(*) FROM answers")[0][0]; check('reconnecting uploads every answer made offline', held >= 3 and page.locator('.choice.on').count() == 1 and 'saved on this phone' not in (page.locator('.x-banner').inner_text() if page.locator('.x-banner').is_visible() else '').lower(), str(held))
+    held = db("SELECT COUNT(*) FROM answers")[0][0]; check('reconnecting uploads every answer made offline', held >= 3 and answered_on_screen(page) and 'saved on this phone' not in (page.locator('.x-banner').inner_text() if page.locator('.x-banner').is_visible() else '').lower(), str(held))
     # -- an order question renders and saves (find one on this paper)
     order_i = page.evaluate('() => 0')
     for i in range(10):
-        if page.locator('.placed').count(): break
+        if page.locator('.placed').count() and page.locator('.q-card .choices .choice').count(): break  # an order question with steps still to place
         if page.get_by_role('button', name='Next').count(): page.get_by_role('button', name='Next').click()
-    if page.locator('.placed').count():
+    if page.locator('.placed').count() and page.locator('.q-card .choices .choice').count():
         for _ in range(3): page.locator('.q-card .choices .choice').first.click()
         page.wait_for_timeout(800); page.screenshot(path=f'{OUT}/q-order.png'); check('an order question saves once every step is placed', page.locator('.placed li').count() == 3)
     # -- keyboard only: reach the review button with Tab and Enter
@@ -134,7 +143,7 @@ with sync_playwright() as p:
 
     # -- the grace countdown: the deadline passes while offline
     p2 = browser.new_context(viewport={'width': 390, 'height': 800}, service_workers='allow'); g = p2.new_page(); sign_in(g, 'bea@example.com')
-    g.goto(BASE + '/exam/python-basics'); g.get_by_role('button', name='Start the exam').click(); g.wait_for_selector('.x-bar'); g.locator('.choice').nth(0).click(); g.wait_for_timeout(800)
+    g.goto(BASE + '/exam/python-basics'); g.get_by_role('button', name='Start the exam').click(); g.wait_for_selector('.x-bar'); answer(g, 0); g.wait_for_timeout(800)
     db("UPDATE attempts SET deadline_at = ? WHERE user_id = (SELECT id FROM users WHERE email = 'bea@example.com')", int(time.time() * 1000) + 6000)
     g.reload(); g.wait_for_selector('.x-bar'); p2.set_offline(True); g.wait_for_timeout(8500)
     txt = g.locator('.x-banner').inner_text(); check('after the deadline offline: grace countdown with the time to reconnect', 'Reconnect within' in txt and re.search(r'\d:\d\d', txt), txt)
@@ -144,7 +153,7 @@ with sync_playwright() as p:
     # -- screens at every width
     def setup_gate(pg): sign_in(pg, f'g{int(time.time()*1000)}@example.com'); pg.goto(BASE + '/exam/python-basics'); pg.wait_for_selector('text=Start the exam')
     sheet(browser, 'gate', setup_gate)
-    def setup_q(pg): sign_in(pg, f'q{int(time.time()*1000)}@example.com'); pg.goto(BASE + '/exam/python-basics'); pg.get_by_role('button', name='Start the exam').click(); pg.wait_for_selector('.q-card'); pg.locator('.choice').nth(1).click(); pg.wait_for_timeout(300)
+    def setup_q(pg): sign_in(pg, f'q{int(time.time()*1000)}@example.com'); pg.goto(BASE + '/exam/python-basics'); pg.get_by_role('button', name='Start the exam').click(); pg.wait_for_selector('.q-card'); answer(pg, 1); pg.wait_for_timeout(300)
     sheet(browser, 'question', setup_q)
     def setup_review(pg): setup_q(pg); pg.get_by_role('button', name='Review and submit').click(); pg.wait_for_selector('text=Submit exam')
     sheet(browser, 'review', setup_review)
