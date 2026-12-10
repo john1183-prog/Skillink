@@ -79,7 +79,7 @@
       "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content",
       "label": "Structuring content with HTML (MDN)",
       "reviewBy": "2027-06-30",
-      "checked": "2026-12-09"
+      "checked": "2026-12-10"
     }
   },
   {
@@ -142,7 +142,13 @@
     "summary": "Know what an IP address, DNS, a router and Wi-Fi do, and where to look when a connection fails.",
     "importance": 4,
     "prereqs": [],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://www.cloudflare.com/learning/network-layer/how-does-the-internet-work/",
+      "label": "How does the Internet work? (Cloudflare Learning Center)",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-10"
+    }
   },
   {
     "id": "customer-support",
@@ -165,7 +171,7 @@
       "url": "https://ubuntu.com/desktop/docs/en/latest/tutorial/the-linux-command-line-for-beginners/",
       "label": "The Linux command line for beginners (Ubuntu)",
       "reviewBy": "2027-06-30",
-      "checked": "2026-12-09"
+      "checked": "2026-12-10"
     }
   }
 ]
