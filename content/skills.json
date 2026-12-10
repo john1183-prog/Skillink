@@ -160,6 +160,12 @@
     "prereqs": [
       "troubleshooting"
     ],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://ubuntu.com/desktop/docs/en/latest/tutorial/the-linux-command-line-for-beginners/",
+      "label": "The Linux command line for beginners (Ubuntu)",
+      "reviewBy": "2027-06-30",
+      "checked": "2026-12-09"
+    }
   }
 ]
