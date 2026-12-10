@@ -33,7 +33,13 @@
     "summary": "Summarise data with averages, spread and simple probability, and read a result honestly.",
     "importance": 4,
     "prereqs": [],
-    "paper": 10
+    "paper": 10,
+    "learn": {
+      "url": "https://seeing-theory.brown.edu/",
+      "label": "Seeing Theory: probability and statistics (Brown University, archived)",
+      "reviewBy": "2027-03-31",
+      "checked": "2026-12-10"
+    }
   },
   {
     "id": "data-viz",
