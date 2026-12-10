@@ -1,10 +1,10 @@
 // The load gate's verdict (E71). A 200-way burst on a slow shared CI runner can push one measurement of the answer-save p95
 // over the limit while every response is fine (CI showed 305 ms with 0 bad responses; the same code gave 51 ms locally).
-// So a slow measurement is measured again, and the gate fails only when two measurements in a row are slow. A bad response is
+// So a slow measurement is measured again after a pause, and the gate fails only when three measurements in a row are slow (E75). A bad response is
 // a correctness failure, not noise, and fails at once.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMIT_MS, loadVerdict, needsAnother } from '../tools/gate-rules.mjs';
+import { LIMIT_MS, MOST_RUNS, PAUSE_MS, loadVerdict, needsAnother } from '../tools/gate-rules.mjs';
 
 const run = (p95, bad = 0) => ({ p95, bad });
 
@@ -24,12 +24,25 @@ test('slow then fast passes', () => {
   assert.equal(loadVerdict([run(305), run(60)]).ok, true);
 });
 
-test('two slow measurements in a row fail, and say both numbers', () => {
-  assert.equal(needsAnother([run(305), run(180)]), false, 'two is the most that are taken');
-  const v = loadVerdict([run(305), run(180)]);
+test('two slow measurements are not enough to fail: a third is taken after a pause (E75)', () => {
+  assert.equal(MOST_RUNS, 3);
+  assert.ok(PAUSE_MS >= 5000, 'the pause is long enough for a busy runner to settle');
+  assert.equal(needsAnother([run(635), run(927)]), true);
+  assert.equal(loadVerdict([run(635), run(927)]).ok, false, 'not a pass yet, and it says it is not measured again yet');
+  assert.match(loadVerdict([run(635), run(927)]).why, /not yet measured again/);
+});
+
+test('slow, slow, then fast passes (a busy runner that settled)', () => {
+  assert.equal(needsAnother([run(635), run(927), run(70)]), false);
+  assert.equal(loadVerdict([run(635), run(927), run(70)]).ok, true);
+});
+
+test('three slow measurements in a row fail, and say all three numbers', () => {
+  assert.equal(needsAnother([run(305), run(180), run(150)]), false, 'three is the most that are taken');
+  const v = loadVerdict([run(305), run(180), run(150)]);
   assert.equal(v.ok, false);
-  assert.match(v.why, /305/);
-  assert.match(v.why, /180/);
+  assert.match(v.why, /three times in a row/);
+  for (const n of ['305', '180', '150']) assert.match(v.why, new RegExp(n));
 });
 
 test('a bad response fails at once and is never measured again', () => {

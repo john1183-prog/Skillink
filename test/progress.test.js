@@ -54,3 +54,22 @@ test('signing out wipes progress, queued uploads and cached packs, so the next p
   assert.deepEqual(await all('packs'), []);
   assert.equal(await kvGet('effects'), 'reduced');
 });
+
+test('signing out in the middle of an exam first uploads the answers still waiting, then wipes the exam from the device (chat 7d)', async () => {
+  const { setOpenExam, saveRun, getOpenExam, loadRun } = await import('../web/js/core/exam-store.js');
+  const calls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => { calls.push(`${init.method || 'GET'} ${url}`); return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } }); };
+  try {
+    const run = { id: 'att1', skillId: 'sql-basics', answers: { q1: { response: 2, seq: 1, elapsedMs: 900, at: 5 } }, hidden: { n: 0, ms: 0 }, reports: [], paper: [] };
+    await setOpenExam('att1', 'sql-basics', Date.now() + 60_000);
+    await saveRun(run);
+    await signOut();
+    const put = calls.findIndex((c) => c.startsWith('PUT') && c.includes('/attempts/att1/answers'));
+    const out = calls.findIndex((c) => c.includes('/auth/logout'));
+    assert.ok(put >= 0, `the waiting answer was uploaded (calls: ${calls.join(', ')})`);
+    assert.ok(out > put, 'and it went before the session ended');
+    assert.ok(!(await getOpenExam()), 'the open-exam marker is gone');
+    assert.ok(!(await loadRun('att1')), 'and so is the run with its answers');
+  } finally { globalThis.fetch = real; }
+});
