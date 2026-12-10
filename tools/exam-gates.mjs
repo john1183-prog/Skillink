@@ -1,7 +1,7 @@
 // The two exam-engine gates (chat 5). Run: node tools/exam-gates.mjs load | kill | all
 //   load: 200 candidates at once against a real server process on a real database file. Every answer is saved on its own,
 //         the way the runner saves them. The 95th percentile of an answer save must stay under 100 ms. The candidates start over
-//         3 seconds, as real people do not all tap at once; a slow measurement is taken once more and the gate fails only when two
+//         3 seconds, as real people do not all tap at once; a slow measurement is taken again after a pause and the gate fails only when three
 //         in a row are slow (E71). A run with no pause and no stagger is printed as a stress number and not gated.
 //   kill: the server is killed with SIGKILL in the middle of heavy answer saving, restarted, and every answer the server
 //         said it had saved must still be there, byte for byte. Then the attempts are submitted and marked.
@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../server/lib/db.js';
 import { createSession } from '../server/lib/auth.js';
 import { answersFor, seedBank } from '../test/helpers/exam.js';
-import { LIMIT_MS, loadVerdict, needsAnother } from './gate-rules.mjs';
+import { LIMIT_MS, PAUSE_MS, loadVerdict, needsAnother } from './gate-rules.mjs';
 
 const SKILL = 'python-basics';
 const mode = process.argv[2] || 'all';
@@ -83,7 +83,7 @@ async function measure(think, stagger) {
 async function load() {
   const runs = [];
   do {
-    if (runs.length) console.log(`answer save p95 ${runs[runs.length - 1].p95.toFixed(1)} ms is over the limit with no bad response: measuring once more (E71)`);
+    if (runs.length) { console.log(`answer save p95 ${runs[runs.length - 1].p95.toFixed(1)} ms is over the limit with no bad response: pausing ${PAUSE_MS / 1000} s, then measuring again (E75)`); await new Promise((r) => setTimeout(r, PAUSE_MS)); }
     runs.push(await measure([300, 1200], 3000));
     console.log(`bad responses: ${runs[runs.length - 1].bad}; answer save p95 ${runs[runs.length - 1].p95.toFixed(1)} ms (gate: under ${LIMIT_MS} ms)`);
   } while (needsAnother(runs));

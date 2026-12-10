@@ -130,7 +130,20 @@ export async function verifyCode(email, code) {
 // Signing out makes this device forget who you are (account, profile, remembered email, career, practice progress and
 // anything still waiting to upload), so the next person on a shared phone starts clean and cannot receive your uploads.
 // What is waiting is sent first, while the session still exists; whatever could not be sent is dropped with the rest.
+// An exam in progress is part of "what is waiting": its answers are uploaded first, or signing out mid-exam would lose them (chat 7d).
+async function sendOpenExam() {
+  try {
+    const { getOpenExam, loadRun, upload } = await import('./exam-store.js');
+    const open = await getOpenExam();
+    const run = open ? await loadRun(open.attemptId) : null;
+    if (run) await upload(run);
+  } catch {
+    /* nothing to send, or offline: it is dropped with the rest, as the notice above says */
+  }
+}
+
 export async function signOut() {
+  await sendOpenExam();
   await flush();
   await api('/api/v1/auth/logout', { method: 'POST' });
   await forget();
