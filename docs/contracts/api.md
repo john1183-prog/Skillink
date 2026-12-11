@@ -272,7 +272,7 @@ Response: 200 { percent, options }. No reason is asked. It applies to papers sta
 Errors: `bad_percent 400`
 
 ### GET /api/v1/passport
-Who: candidate (candidate). Ownership: self. Planned for chat 8.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
@@ -281,7 +281,7 @@ Response: 200 { skills: [{ skillId, state, badge?: { id, status, proofLevel, ide
 Errors: only the common ones
 
 ### GET /api/v1/badges/:id
-Who: candidate (candidate). Ownership: owner. Planned for chat 8.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
@@ -290,16 +290,16 @@ Response: 200 { badge, status, jws }
 Errors: only the common ones
 
 ### POST /api/v1/shares
-Who: candidate (candidate). Ownership: self. Planned for chat 8.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `{ badgeIds: [id], expiresInDays: 1 to 90 }`
 
 Response: 201 { id, url, expiresAt }
 
-Errors: `no_badges 400`, `bad_expiry 400`
+Errors: `no_badges 400`, `bad_expiry 400`, `too_many_links 409`
 
 ### GET /api/v1/shares
-Who: candidate (candidate). Ownership: self. Planned for chat 8.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
@@ -308,7 +308,7 @@ Response: 200 { items: [{ id, badgeIds, createdAt, expiresAt, status, opens, las
 Errors: only the common ones
 
 ### DELETE /api/v1/shares/:id
-Who: candidate (candidate). Ownership: owner. Planned for chat 8.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
@@ -317,20 +317,20 @@ Response: 200 { ok }
 Errors: only the common ones
 
 ### GET /status/badges.json
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 8.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
 Request: none
 
-Response: 200 the signed status list: revoked and superseded badges by position.
+Response: 200 { statusList, expiresAt }. The signed status list (statuslist+jwt) of revoked, superseded and erased badges by position. Public; caches may keep it for 5 minutes.
 
 Errors: only the common ones
 
 ### GET /.well-known/skillink-keys.json
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 3.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
 Request: none
 
-Response: 200 { keys: [{ keyId, alg: "EdDSA", publicKey, retiredAt? }] }
+Response: 200 { keys: [{ kid, kty, crv, alg: "EdDSA", use, x, createdAt, retiredAt? }] }. Public keys only, retired ones included. Public; caches may keep it for 5 minutes.
 
 Errors: only the common ones
 
@@ -362,40 +362,49 @@ Response: 200 HTML
 Errors: only the common ones
 
 ### GET /api/v1/me/visibility
-Who: candidate (candidate). Ownership: self. Planned for chat 11.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
-Response: 200 { discoverable, shownBadgeIds }
+Response: 200 { discoverable, shownBadgeIds, blockedEmployerIds }
 
 Errors: only the common ones
 
 ### PUT /api/v1/me/visibility
-Who: candidate (candidate). Ownership: self. Planned for chat 11.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `{ discoverable, shownBadgeIds }`
 
-Response: 200 { discoverable, shownBadgeIds }
+Response: 200 { discoverable, shownBadgeIds, blockedEmployerIds }
 
 Errors: `bad_badges 400`
 
 ### GET /api/v1/me/views
-Who: candidate (candidate). Ownership: self. Planned for chat 11.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
-Response: 200 { items: [{ employerId, employerName, at }], next }. An employer, never a person.
+Response: 200 { items: [{ employerId, employerName, at, blocked }], next }. An employer, never a person.
 
 Errors: only the common ones
 
 ### POST /api/v1/me/blocks
-Who: candidate (candidate). Ownership: self. Planned for chat 11.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `{ employerId }, an id the candidate was shown`
 
 Response: 200 { ok }. The candidate drops out of that employer’s search and invites stop.
 
 Errors: `unknown_employer 404`
+
+### DELETE /api/v1/me/blocks/:employerId
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: none
+
+Response: 200 { ok }. Undoes a block; asking twice is fine.
+
+Errors: only the common ones
 
 ### GET /api/v1/me/invites
 Who: candidate (candidate). Ownership: self. Planned for chat 11.

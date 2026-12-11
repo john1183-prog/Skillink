@@ -15,7 +15,7 @@ export async function boot({ dbFile = ':memory:', t0 = Date.now(), env = {} } = 
   const server = http.createServer(app.handler);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
-  const ctx = { db: app.db, now: () => clock.t };
+  const ctx = app.ctx; // the app's own context, so engine calls made directly in tests can sign badges like the routes do
   const user = (id, role = 'candidate', via = role === 'candidate' || role === 'recruiter' ? 'code' : 'staff') => {
     app.db.prepare('INSERT OR IGNORE INTO users (id, email, created_at, last_seen_at, role) VALUES (?, ?, 1, 1, ?)').run(id, `${id}@example.com`, role);
     return `skillink_sid=${createSession(ctx, id, 'test', via).token}`;
