@@ -9,9 +9,10 @@ const ICON = {
   expired: '<circle cx="12" cy="12" r="10" fill="none" stroke="#8a5a0b" stroke-width="2.4" stroke-dasharray="3 3"/><path d="M8 8l8 8M16 8l-8 8" stroke="#8a5a0b" stroke-width="2.4"/>',
   ready: '<circle cx="12" cy="12" r="10" fill="none" stroke="#1e3a5f" stroke-width="2.4"/><circle cx="12" cy="12" r="5" fill="#1e3a5f"/>',
   practising: '<circle cx="12" cy="12" r="10" fill="none" stroke="#1e3a5f" stroke-width="2.4"/><path d="M12 2a10 10 0 0 1 0 20z" fill="#1e3a5f"/>',
+  revoked: '<circle cx="12" cy="12" r="10" fill="none" stroke="#9b2c2c" stroke-width="2.4"/><path d="M7 12h10" stroke="#9b2c2c" stroke-width="2.4"/>',
   not_started: '<circle cx="12" cy="12" r="10" fill="none" stroke="#5b6475" stroke-width="2.4" stroke-dasharray="2 4"/>',
 };
-export const STATE_LABEL = { not_started: 'Not started', practising: 'Practising', ready: 'Ready for the exam', verified: 'Verified', expiring: 'Expiring soon', expired: 'Expired' };
+export const STATE_LABEL = { not_started: 'Not started', practising: 'Practising', ready: 'Ready for the exam', verified: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked' };
 
 // The icon shape differs for every state, so colour is never the only signal.
 export const stateTag = (state) => h('span', { class: 'state ' + state }, svg(ICON[state] ?? ICON.not_started), STATE_LABEL[state] ?? 'Not started');

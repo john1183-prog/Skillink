@@ -358,3 +358,16 @@ body[data-paper="cream"] .sheet { background-image: url(/img/grain.png); backgro
 ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li { padding-left: 4px; } ul.plain li + li { margin-top: 8px; } ul.plain + p { margin-top: 14px; }
 .note:empty { display: none; }
 @media (min-width: 1024px) { .exam { max-width: 760px; } }
+
+/* Passport, badges and sharing (chat 8) */
+.check-row { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 6px 0; font-weight: 500; cursor: pointer; }
+.check-row input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); }
+.link-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--paper-line); }
+.link-row .grow { flex: 1; min-width: 0; }
+.link-row b { display: block; font: 600 17px var(--font-paper); }
+.link-row .sub-line { display: block; color: var(--text-3); font-size: 14px; }
+.linkbox { display: grid; gap: 10px; margin-top: 10px; }
+.linkbox input { width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font: 14px var(--font-ui); text-overflow: ellipsis; }
+.linkbox .actions { margin-top: 0; }
+.state.revoked { color: var(--bad); }
+.linkbox + .muted { margin-top: 12px; font-size: 14px; }

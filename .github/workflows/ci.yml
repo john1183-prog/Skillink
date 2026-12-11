@@ -49,6 +49,15 @@ jobs:
         with:
           name: exam-screens
           path: /tmp/exam
+      # Badges, passport and sharing (chat 8): the passport, badge, share and visibility screens at eight widths with the four checks,
+      # result to WhatsApp in three taps, a correct link, copy, revoke in two taps, the three badge states, visibility with Seen by and
+      # blocks, the passport read offline, the sign-out wipe, keyboard only. Runs against the stamped build.
+      - run: python3 tools/share.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: share-screens
+          path: /tmp/share
   # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
   webcrypto:
     runs-on: ubuntu-latest

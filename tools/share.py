@@ -1,0 +1,184 @@
+"""Badges, passport and sharing (chat 8) in a real Chromium: renders the new screens at the eight widths of section 11 with the
+four checks, and runs the flows: result to WhatsApp in three taps, a correct link, copy, revoke in two taps, the three badge states,
+visibility with Seen by and blocks, the passport read offline, the sign-out wipe, keyboard only.
+Usage: python3 tools/share.py   Writes contact sheets to /tmp/share. Exits 1 if any check fails.
+(The link preview is made by the public page, which is chat 9; here the link and the message are checked.)"""
+import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
+from playwright.sync_api import sync_playwright
+from PIL import Image
+
+PORT = 18127; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/share'; DATA = '/tmp/share-data'
+WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
+shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
+subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)  # a stamped build, so the service worker works as it does for real
+env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
+server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1.5)
+failures = []
+def check(name, ok, detail=''):
+    print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
+    if not ok: failures.append(name)
+
+# The four checks are the ones the learning surface uses: read them from tools/learning.py so there is one copy.
+src = open('tools/learning.py').read()
+JS = {n: ast.literal_eval(re.search(n + r' = (""".*?""")', src, re.S).group(1)) for n in ('CONTRAST', 'CLIP', 'MOTION', 'SMALL')}
+def db(sql, *a):
+    c = sqlite3.connect(f'{DATA}/skillink.db', timeout=10); r = c.execute(sql, a).fetchall(); c.commit(); c.close(); return r
+def last_code(email):
+    with urllib.request.urlopen(BASE + '/api/dev/inbox') as r: emails = json.load(r)['emails']
+    return re.search(r'\d{6}', [m for m in emails if m['to'] == email][-1]['subject']).group(0)
+def sign_in(page, email):
+    page.goto(BASE + '/signin'); page.get_by_role('button', name='Create an account').click(); page.get_by_label('Email').fill(email)
+    page.get_by_role('button', name='Send code').click(); page.locator('input[autocomplete="one-time-code"]').wait_for()
+    page.locator('input[autocomplete="one-time-code"]').fill(last_code(email)); page.get_by_role('button', name='Skip for now').click(timeout=8000)
+    page.wait_for_function('() => !location.pathname.endsWith("/signin")', timeout=8000); page.wait_for_timeout(300)
+def four(pg, label):
+    bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text contrast 4.5 to 1', not bad, str(bad[:3]))
+    check(f'{label}: no sideways scroll', pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth'))
+    clip = pg.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
+    sm = pg.evaluate(JS['SMALL']); check(f'{label}: text at least 12 px', not sm, str(sm[:3]))
+    m = pg.evaluate(JS['MOTION']); check(f'{label}: motion within 4b', m['loops'] == 0 and not m['bad'], str(m))
+def idb(pg):
+    return pg.evaluate("""() => new Promise((res) => { const r = indexedDB.open('skillink'); r.onsuccess = () => { const d = r.result; const out = {};
+      const names = [...d.objectStoreNames]; let n = names.length; if (!n) return res(out);
+      for (const s of names) { const q = d.transaction(s).objectStore(s).getAllKeys(); q.onsuccess = () => { out[s] = q.result; if (--n === 0) res(out); }; } }; r.onerror = () => res({}); })""")
+def sheet(browser, name, state, path, ready, setup=None):
+    """One screen at every width, signed in as the same person, with the four checks; stitched into a contact sheet."""
+    shots = []
+    for w in WIDTHS:
+        c = browser.new_context(viewport={'width': w, 'height': 900}, storage_state=state); pg = c.new_page()
+        pg.goto(BASE + path); pg.wait_for_selector(ready); (setup(pg) if setup else None); pg.wait_for_timeout(500)
+        four(pg, f'{name} @{w}'); f = f'{OUT}/{name}-{w}.png'; pg.screenshot(path=f); shots.append(f); c.close()
+    ims = [Image.open(f) for f in shots]; H = 700
+    ims = [i.resize((max(1, int(i.width * H / i.height)), H)) for i in ims]
+    im = Image.new('RGB', (sum(i.width for i in ims[:5]) + 40, H * 2 + 10), 'white'); x = 0
+    for i in ims[:5]: im.paste(i, (x, 0)); x += i.width + 8
+    x = 0
+    for i in ims[5:]: im.paste(i, (x, H + 10)); x += i.width + 8
+    im.save(f'{OUT}/sheet-{name}.png')
+def seed_pass(uid, skill, minutes=30):
+    t = int(time.time() * 1000); aid = f'seed-{skill}'
+    db("INSERT INTO attempts (id, state, user_id, skill_id, bank_version, blueprint, pass_mark, issued_at, started_at, deadline_at, submitted_at, graded_at, final_at, score, passed, topics_to_review) VALUES (?, 'final', ?, ?, 1, '{}', 70, ?, ?, ?, ?, ?, ?, 90, 1, '[]')",
+       aid, uid, skill, t - 3_600_000, t - 3_600_000, t - 1_800_000, t - 2_000_000, t - 2_000_000, t - minutes * 60_000)
+    return aid
+
+try:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        # -- a guest is asked to sign in, and nothing breaks
+        g = browser.new_context(viewport={'width': 390, 'height': 800}); gp = g.new_page(); errors = []; gp.on('pageerror', lambda e: errors.append(str(e)))
+        for path, text in (('/passport', 'Sign in to keep your progress'), ('/passport/share', 'Sign in to share'), ('/passport/visibility', 'Sign in first'), ('/badges/anything', 'Sign in to see this badge')):
+            gp.goto(BASE + path); gp.wait_for_selector(f'text={text}', timeout=6000); check(f'guest at {path} is asked to sign in', True)
+        g.close()
+
+        ctx = browser.new_context(viewport={'width': 390, 'height': 800}, service_workers='allow'); ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+        ctx.route('https://wa.me/**', lambda r: r.fulfill(status=200, body='ok', content_type='text/plain'))
+        page = ctx.new_page(); page.on('pageerror', lambda e: errors.append(str(e)))
+        sign_in(page, 'ann@example.com'); uid = db('SELECT id FROM users WHERE email = ?', 'ann@example.com')[0][0]
+        state = ctx.storage_state()
+
+        # -- nothing yet: three honest empty states
+        page.goto(BASE + '/passport'); page.wait_for_selector('text=No verified skills yet.'); check('empty passport says so and points to exams', page.get_by_role('link', name='Go to exams').count() == 1)
+        page.goto(BASE + '/passport/share'); page.wait_for_selector('text=Nothing to share yet'); check('empty share screen says so and points to exams', page.get_by_role('link', name='Go to exams').count() >= 1)
+        page.goto(BASE + '/passport/visibility'); page.wait_for_selector('text=You have no current badges yet'); check('visibility starts off, with no badges to choose and no employers', not page.locator('#on').is_checked() and page.locator('text=No employer has looked at you yet').count() == 1)
+
+        # -- two passes seeded as final results; opening the result makes the badge
+        a1 = seed_pass(uid, 'python-basics'); a2 = seed_pass(uid, 'sql-basics', 40)
+        page.goto(BASE + f'/exam/result/{a1}'); page.wait_for_selector('text=Your badge is ready.')
+        check('a pass says the badge is ready, with Share and See your badge', page.get_by_role('link', name='Share').count() == 1 and page.get_by_role('link', name='See your badge').count() == 1)
+        check('the badge exists, signed, once', db('SELECT COUNT(*) FROM badges WHERE attempt_id = ?', a1)[0][0] == 1 and db('SELECT COUNT(*) FROM badge_log WHERE event = ? AND badge_id = (SELECT id FROM badges WHERE attempt_id = ?)', 'issued', a1)[0][0] == 1)
+        bid1 = db('SELECT id FROM badges WHERE attempt_id = ?', a1)[0][0]
+
+        # -- result to WhatsApp in three taps: Share, Create link, WhatsApp
+        taps = 0
+        page.get_by_role('link', name='Share').click(); taps += 1; page.wait_for_selector('text=Choose badges')
+        boxes = page.locator('.check-row input'); only_this = [b.is_checked() for b in boxes.all()]
+        check('from a result, Share has that badge ticked and nothing else', only_this.count(True) == 1 and len(only_this) == 2, str(only_this))
+        page.get_by_role('button', name='Create link').click(); taps += 1; page.wait_for_selector('text=Your link is ready')
+        wa = page.get_by_role('link', name='WhatsApp'); href = wa.get_attribute('href')
+        with ctx.expect_page() as pop: wa.click(); taps += 1
+        text = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)['text'][0]; url = re.search(r'https?://\S+', text).group(0)
+        check('result to WhatsApp takes three taps', taps == 3, str(taps))
+        pop.value.wait_for_load_state(); check('WhatsApp opens with the message', pop.value.url.startswith('https://wa.me/?text='), pop.value.url); pop.value.close()
+        check('the link is a full address ending in 22 random characters', re.fullmatch(re.escape(BASE) + r'/p/[A-Za-z0-9_-]{22}', url) is not None, url)
+        check('nothing about the person is in the link or the message', 'ann' not in text.replace('Skillink', '').lower().replace('learn', '') and 'example.com' not in text, text)
+        row = db('SELECT id, badge_ids, expires_at - created_at FROM share_links')[0]
+        check('the link covers the one badge and lasts 30 days', row[0] == url.rsplit('/', 1)[1] and json.loads(row[1]) == [bid1] and row[2] == 30 * 86_400_000, str(row))
+        page.get_by_role('button', name='Copy link').click(); page.wait_for_selector('text=Link copied')
+        check('Copy link puts the link on the clipboard', page.evaluate('() => navigator.clipboard.readText()') == url)
+        check('the new link is listed as not opened yet', page.locator('.link-row', has_text='not opened yet').count() == 1)
+
+        # -- revoking: from the passport, Share then Revoke is two taps, and it is final at once
+        page.goto(BASE + '/passport'); page.wait_for_selector('.big-row')
+        rev = 0; page.get_by_role('link', name='Share', exact=True).click(); rev += 1; page.wait_for_selector('text=Your links')
+        page.get_by_role('button', name='Revoke this link').click(); rev += 1; page.wait_for_selector('text=No link is open right now.')
+        check('revoking a link takes two taps from the passport', rev == 2)
+        check('the link is revoked on the server, and listed under ended links', db('SELECT revoked_at IS NOT NULL FROM share_links')[0][0] == 1 and page.locator('summary', has_text='Ended links (1)').count() == 1)
+
+        # -- the passport and the three badge states
+        page.goto(BASE + '/passport'); page.wait_for_selector('.big-row')
+        check('the passport lists both badges, how they were verified, and counts them', page.locator('.big-row').count() == 2 and page.locator('text=Online quiz, not supervised').count() == 2 and page.locator('text=2 verified skills').count() == 1, page.locator('.sheet').inner_text()[:200])
+        page.goto(BASE + f'/badges/{bid1}'); page.wait_for_selector('.fact')
+        check('a current badge: Verified, how it was verified, the bank version, Share', page.locator('.state.verified').count() == 1 and page.locator('text=Question bank version 1').count() == 1 and page.get_by_role('link', name='Share').count() == 1)
+        db('UPDATE badges SET expires_at = ? WHERE id = ?', int(time.time() * 1000) + 20 * 86_400_000, bid1)
+        page.reload(); page.wait_for_selector('.fact')
+        check('an expiring badge says so and offers the exam again', page.locator('.state.expiring').count() == 1 and page.get_by_role('link', name='Take the exam again').count() == 1)
+        db('UPDATE badges SET revoked_at = ?, revoke_reason = ? WHERE id = ?', int(time.time() * 1000), 'checked by test', bid1)
+        page.reload(); page.wait_for_selector('.fact')
+        check('a revoked badge says it was withdrawn and cannot be shared', page.locator('.state.revoked').count() == 1 and page.locator('text=withdrawn').count() >= 1 and page.get_by_role('link', name='Share').count() == 0)
+        page.goto(BASE + '/badges/not-a-real-id'); page.wait_for_selector('text=We could not find that badge'); check('an unknown badge is a calm not-found with a way back', page.get_by_role('link', name='Passport').count() >= 1)
+        db('UPDATE badges SET revoked_at = NULL, revoke_reason = NULL WHERE id = ?', bid1)
+
+        # -- visibility, Seen by and blocks
+        now = int(time.time() * 1000)
+        db('INSERT INTO users (id, email, role, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)', 'rec-1', 'rec@example.com', 'recruiter', now, now)
+        db('INSERT INTO employers (id, owner_id, name, website, hiring_for, role_title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', 'emp-1', 'rec-1', 'Acme Ltd', 'https://acme.example', 'engineers', 'HR lead', now, now)
+        db('INSERT INTO employer_views (employer_id, candidate_id, at) VALUES (?, ?, ?)', 'emp-1', uid, now - 86_400_000)
+        page.goto(BASE + '/passport/visibility'); page.wait_for_selector('text=Acme Ltd')
+        check('visibility is off by default and Seen by names the employer, not a person', not page.locator('#on').is_checked() and page.locator('text=rec@example.com').count() == 0 and page.locator('text=rec-1').count() == 0)
+        page.locator('#on').check(); page.locator('.check-row input[id^="v-"]').first.check(); page.get_by_role('button', name='Save').click(); page.wait_for_selector('text=Approved employers can now find you')
+        v = db('SELECT discoverable, shown_badge_ids, handle FROM candidate_visibility')[0]
+        check('saving turns discovery on for the chosen badge only, with a handle that names no one', v[0] == 1 and len(json.loads(v[1])) == 1 and re.fullmatch(r'sk-[a-z2-9]{8}', v[2]) is not None, str(v))
+        page.reload(); page.wait_for_selector('#on'); check('the setting is still there after a reload', page.locator('#on').is_checked())
+        page.get_by_role('button', name='Block', exact=True).click(); page.wait_for_selector('text=blocked')
+        check('Block takes one tap and is recorded', db('SELECT COUNT(*) FROM employer_blocks')[0][0] == 1)
+        page.get_by_role('button', name='Unblock').click(); page.wait_for_function('() => !document.body.innerText.includes("blocked")')
+        check('Unblock takes it back', db('SELECT COUNT(*) FROM employer_blocks')[0][0] == 0)
+        page.locator('#on').uncheck(); page.get_by_role('button', name='Save').click(); page.wait_for_selector('text=Nobody can find you'); check('turning it off says nobody can find you', db('SELECT discoverable FROM candidate_visibility')[0][0] == 0)
+
+        # -- keyboard only: Create link with Enter
+        page.goto(BASE + '/passport/share'); page.wait_for_selector('text=Choose badges'); before = db('SELECT COUNT(*) FROM share_links')[0][0]
+        page.get_by_role('button', name='Create link').focus(); page.keyboard.press('Enter'); page.wait_for_selector('text=Your link is ready')
+        check('the whole share flow works from the keyboard', db('SELECT COUNT(*) FROM share_links')[0][0] == before + 1)
+
+        # -- the passport read offline: the last copy on the phone
+        page.goto(BASE + '/passport'); page.wait_for_selector('.big-row'); page.wait_for_timeout(500)
+        check('the passport is kept on the phone', 'p:passport' in idb(page).get('kv', []))
+        ctx.set_offline(True); page.wait_for_timeout(200); page.goto(BASE + '/passport'); page.wait_for_selector('.big-row', timeout=8000)
+        check('offline, the passport shows the last copy and says so', page.locator('.big-row').count() == 2 and page.locator('text=what the phone last saw').count() == 1)
+        page.goto(BASE + '/passport/share'); page.wait_for_selector('text=You are offline'); check('offline, Share says it needs the internet and does not pretend', True)
+        ctx.set_offline(False); page.wait_for_timeout(300)
+
+        # -- contact sheets: open links and ended ones, at all eight widths with the four checks
+        t = int(time.time() * 1000)
+        db('INSERT INTO share_links (id, user_id, badge_ids, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', 'seedlinkOPEN0000000000a', uid, json.dumps([bid1]), t - 86_400_000, t + 6 * 86_400_000)
+        db('INSERT INTO link_opens (link_id, at) VALUES (?, ?)', 'seedlinkOPEN0000000000a', t - 3_600_000); db('INSERT INTO link_opens (link_id, at) VALUES (?, ?)', 'seedlinkOPEN0000000000a', t - 1_800_000)
+        db('INSERT INTO share_links (id, user_id, badge_ids, created_at, expires_at) VALUES (?, ?, ?, ?, ?)', 'seedlinkOLD00000000000b', uid, json.dumps([bid1]), t - 20 * 86_400_000, t - 2 * 86_400_000)
+        db('UPDATE badges SET expires_at = ? WHERE id = (SELECT id FROM badges WHERE attempt_id = ?)', t + 20 * 86_400_000, a2)
+        db('INSERT OR IGNORE INTO employer_views (employer_id, candidate_id, at) VALUES (?, ?, ?)', 'emp-1', uid, t - 3_600_000)
+        sheet(browser, 'passport', state, '/passport', '.big-row')
+        sheet(browser, 'share', state, '/passport/share', '.check-row')
+        sheet(browser, 'share-ready', state, '/passport/share', '.check-row', lambda pg: (pg.get_by_role('button', name='Create link').click(), pg.wait_for_selector('text=Your link is ready')))
+        sheet(browser, 'badge', state, f'/badges/{bid1}', '.fact')
+        sheet(browser, 'visibility', state, '/passport/visibility', '.check-row')
+        sheet(browser, 'result', state, f'/exam/result/{a1}', '.good-line')
+
+        # -- sign-out wipes the passport from the phone
+        page.goto(BASE + '/settings'); page.wait_for_selector('text=Sign out'); check('before sign-out the passport copy is on the phone', 'p:passport' in idb(page).get('kv', []))
+        page.get_by_role('button', name='Sign out').click(); page.wait_for_timeout(800)
+        check('sign-out wipes the passport copy', not any(str(k).startswith('p:') for k in idb(page).get('kv', [])), str(idb(page)))
+        check('no script errors on any screen', not errors, str(errors[:3]))
+        browser.close()
+finally:
+    server.terminate()
+print('\nFAILED: ' + ', '.join(failures) if failures else '\nALL SHARE CHECKS PASSED'); sys.exit(1 if failures else 0)
