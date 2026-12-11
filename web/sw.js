@@ -5,6 +5,7 @@ const SHELL = "__SHELL__";
 const DEV = !Array.isArray(SHELL);
 const PREFIX = 'skillink-shell-';
 const CACHE = PREFIX + BUILD;
+const SERVER_ONLY = /^\/(api|status|\.well-known|p|b|verify)(\/|$)/;
 
 self.addEventListener('install', (event) => {
   if (DEV) return;
@@ -28,7 +29,9 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (DEV || req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // The server answers these itself and they must never be cached or turned into the app shell: the API, the two public
+  // documents (status list and keys) and the public pages (E13). A stale status list would hide a revoked badge.
+  if (url.origin !== self.location.origin || SERVER_ONLY.test(url.pathname)) return;
 
   // App shell: every page navigation gets the cached index.html, so routes work offline.
   if (req.mode === 'navigate') {

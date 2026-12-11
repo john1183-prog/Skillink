@@ -5,6 +5,7 @@ import { band } from '../ui/band.js';
 import { loading, stateBox } from '../ui/kit.js';
 import { TERMS } from '../shared/exam.js';
 import { clearOpenExam, dropRun } from '../core/exam-store.js';
+import { refreshPassport } from '../core/badges.js';
 
 const date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const OUTCOME = { upheld: 'A person looked again and the result was changed.', rejected: 'A person looked again and the result stands.' };
@@ -51,6 +52,12 @@ export default function result({ params }) {
       parts.push(h('h2', { class: 'sub' }, 'Your result is being prepared'), h('p', { class: 'muted' }, 'This usually takes a moment.'), h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: load }, 'Check again')));
     } else if (d.passed) {
       parts.push(h('h2', { class: 'sub' }, 'You passed'), h('p', { class: 'fact' }, h('b', null, `${d.score}%`), ` Pass mark is ${TERMS.passMark}%.`));
+      if (d.badgeId) {
+        refreshPassport(); // so Home and the roadmap show the skill as verified at once
+        parts.push(h('p', { class: 'good-line' }, 'Your badge is ready.'), h('div', { class: 'actions' },
+          h('a', { class: 'btn sun', href: '/passport/share?badge=' + encodeURIComponent(d.badgeId) }, 'Share'),
+          h('a', { class: 'btn ghost', href: '/badges/' + encodeURIComponent(d.badgeId) }, 'See your badge')));
+      } else parts.push(h('p', { class: 'muted' }, 'Your badge is being made. It will be in your Passport in a moment.'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/passport' }, 'Passport')));
     } else {
       parts.push(h('h2', { class: 'sub' }, 'Not yet'), h('p', { class: 'fact' }, h('b', null, `${d.score}%`), ` Pass mark is ${TERMS.passMark}%.`));
       if (d.topicsToReview?.length) parts.push(h('h3', { class: 'sub' }, 'Worth another look'), h('ul', { class: 'plain' }, d.topicsToReview.map((t) => h('li', null, t))));

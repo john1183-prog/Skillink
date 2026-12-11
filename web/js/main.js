@@ -24,6 +24,9 @@ route('/exam/run/:id', () => import('./features/exam-run.js'), STUDENT);
 route('/exam/result/:id', () => import('./features/exam-result.js'), STUDENT);
 route('/exam/:skill', () => import('./features/exam-gate.js'), STUDENT);
 route('/passport', () => import('./features/passport.js'), STUDENT);
+route('/passport/share', () => import('./features/share.js'), STUDENT);
+route('/passport/visibility', () => import('./features/visibility.js'), STUDENT);
+route('/badges/:id', () => import('./features/badge.js'), STUDENT);
 route('/hire', () => import('./features/hire.js'), ['recruiter']);
 route('/hire/signin', () => import('./features/hire-signin.js'));
 // The hidden staff door. Nothing links to it. Staff screens never touch the device's stored account.

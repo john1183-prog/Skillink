@@ -3,13 +3,15 @@ import { loadCatalog } from './catalog.js';
 import { getCareer, getLog, getOpenExam, sessionsInProgress } from './progress.js';
 import { roadmap } from '../shared/roadmap.js';
 import { nextStep } from '../shared/practice.js';
+import { cachedBadges } from './badges.js';
 
 export async function loadStudent(now = Date.now()) {
   const [{ catalog, source }, career] = await Promise.all([loadCatalog({ now }), getCareer()]);
   if (!catalog) return { catalog: null, source: null, career, logs: {}, rm: null, step: null };
   const logs = {};
   for (const s of catalog.skills) logs[s.id] = await getLog(s.id);
-  const rm = career ? roadmap(catalog, career.id, logs, now) : null;
+  const badges = await cachedBadges(now).catch(() => ({})); // verified skills count as verified on every screen
+  const rm = career ? roadmap(catalog, career.id, logs, now, badges) : null;
   let step = null;
   if (rm) {
     // An exam still inside its window comes first; another device's exam shows up at the skill's exam gate.

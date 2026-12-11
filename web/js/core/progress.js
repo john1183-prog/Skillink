@@ -3,7 +3,7 @@
 import { clear, del, keys, kvGet, kvSet } from './db.js';
 import { LOG_LIMIT } from '../shared/practice.js';
 
-const K = { career: 'p:career', log: (s) => 'p:log:' + s, min: 'p:min', session: (s) => 'p:session:' + s, compass: 'p:compass' };
+const K = { career: 'p:career', log: (s) => 'p:log:' + s, min: 'p:min', session: (s) => 'p:session:' + s, compass: 'p:compass', passport: 'p:passport' };
 const DAY = 86_400_000;
 export const MINUTES_KEPT_DAYS = 14;
 export const ANSWER_MINUTES_CAP_MS = 120_000; // an answer left open counts for at most two minutes
@@ -58,6 +58,8 @@ export async function sessionsInProgress() {
 // The exam in progress on this device, if its window has not closed; the exam screens write it (core/exam-store.js).
 export async function getOpenExam(now = Date.now()) { const o = await read('p:x:open', null); return o && o.until > now ? o : null; }
 export const getCompass = () => read(K.compass, null);
+export const getPassport = () => read(K.passport, null);
+export const setPassport = (p) => write(K.passport, p);
 export const setCompass = (answers) => write(K.compass, answers);
 
 // Everything this device holds about a learner. The glass-effects setting is the one thing that stays.
