@@ -12,6 +12,7 @@ import { loadContent } from '../content/load.js';
 import { contentReport, expireOverdue } from '../content/items.js';
 import { examPool } from '../content/exam-bank.js';
 import { currentVersion } from '../content/bank-version.js';
+import { badgeIdForAttempt, issueSafely } from '../credentials/badges.js';
 import { canMove } from '../../web/js/shared/states.js';
 import { POLICY, TOPIC_LABELS } from './policy.js';
 import { blueprint, cleanResponse, fingerprint, isCorrect, makeParams, mulberry32, pickPaper, present } from './paper.js';
@@ -263,6 +264,7 @@ export function finishAttempt(ctx, id, actor) {
     audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'attempt.closed', subjectType: 'attempt', subjectId: id, detail: { by: actor.id ? 'candidate' : 'server', to, passed, voided } });
     if (held) audit(ctx, { actorId: null, actorRole: 'system', action: 'hold.opened', subjectType: 'attempt', subjectId: id, detail: { holdId, signal: strong } });
     db.exec('COMMIT');
+    if (to === 'final' && passed) issueSafely(ctx, id); // E54: the badge comes from a result that is final and passed
     return true;
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
@@ -289,9 +291,11 @@ function resultOf(ctx, a) {
   const hold = ctx.db.prepare('SELECT state, candidate_reply, decision FROM holds WHERE attempt_id = ?').get(a.id);
   const contest = ctx.db.prepare('SELECT state, outcome FROM contests WHERE attempt_id = ?').get(a.id);
   const shown = !hidden(a);
+  const badgeId = shown ? badgeIdForAttempt(ctx, a) : null;
   return {
     state: a.state,
     ...(shown ? { passed: Boolean(a.passed), score: a.score } : {}),
+    ...(badgeId ? { badgeId } : {}),
     topicsToReview: shown && !a.passed ? json(a.topics_to_review) : [],
     ...(shown && a.next_attempt_at ? { nextAttemptAt: a.next_attempt_at } : {}),
     ...(hold && hold.state === 'open' ? { hold: { state: 'open', replied: Boolean(hold.candidate_reply) } } : {}),
@@ -361,6 +365,7 @@ export function decideHold(ctx, { holdId, reviewer, decision, reason }) {
     db.prepare("UPDATE attempts SET state = 'final', final_at = ?, passed = ?, next_attempt_at = ? WHERE id = ?").run(t, decision === 'release' ? 1 : 0, next, a.id);
     audit(ctx, { actorId: reviewer.id, actorRole: reviewer.role, action: 'hold.decided', subjectType: 'attempt', subjectId: a.id, detail: { holdId, decision } });
     db.exec('COMMIT');
+    if (decision === 'release') issueSafely(ctx, a.id);
     return { ok: true };
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
@@ -381,6 +386,7 @@ export function decideContest(ctx, { contestId, reviewer, outcome, reason }) {
     db.prepare("UPDATE attempts SET state = 'final', passed = CASE WHEN ? = 'overturned' THEN 1 ELSE passed END, next_attempt_at = CASE WHEN ? = 'overturned' THEN NULL ELSE next_attempt_at END WHERE id = ?").run(outcome, outcome, c.attempt_id);
     audit(ctx, { actorId: reviewer.id, actorRole: reviewer.role, action: 'contest.decided', subjectType: 'attempt', subjectId: c.attempt_id, detail: { contestId, outcome } });
     db.exec('COMMIT');
+    if (outcome === 'overturned') issueSafely(ctx, c.attempt_id);
     return { ok: true };
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }

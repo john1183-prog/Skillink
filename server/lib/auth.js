@@ -1,3 +1,4 @@
+import { eraseBadgesOf } from '../credentials/log.js';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
@@ -273,8 +274,14 @@ export function revokeSession({ db }, userId, id) {
   return db.prepare('DELETE FROM sessions WHERE id = ? AND user_id = ?').run(id, userId).changes > 0;
 }
 
-export function deleteUser({ db }, userId) {
-  db.prepare('DELETE FROM users WHERE id = ?').run(userId); // sessions and sync items cascade
+export function deleteUser(ctx, userId) {
+  const { db } = ctx;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    eraseBadgesOf(ctx, userId); // every token the person held stops verifying; the log row names no one
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId); // sessions, badges, links and sync items cascade
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
 
 export function deviceLabel(ua = '') {

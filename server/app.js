@@ -11,6 +11,9 @@ import { logError } from './lib/log.js';
 import { SCRYPT } from './lib/auth.js';
 import { expireOverdue } from './content/items.js';
 import { closeExpiredAttempts } from './exam/engine.js';
+import { openSigner, registerKey } from './credentials/keys.js';
+import { issueMissing } from './credentials/badges.js';
+import { pruneShares } from './credentials/shares.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -33,6 +36,9 @@ const SECURITY_HEADERS = {
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
 };
 
+// Public documents served from the API's table although they live outside /api/: the signed status list and the public keys.
+const PUBLIC_DOCS = new Set(['/status/badges.json', '/.well-known/skillink-keys.json']);
+
 // In development the signing secret lives in .data/dev-secret so codes survive a restart.
 function devSecret(config) {
   const file = join(config.dataDir, 'dev-secret');
@@ -50,7 +56,9 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const db = openDb(dbFile ?? join(config.dataDir, 'skillink.db'));
   const mailer = injectedMailer || createMailer(config);
   const limiter = createSqlLimiter(db, now);
-  const ctx = { db, secret: config.secret || devSecret(config), now, scrypt };
+  const opened = openSigner(config, { keep: dbFile === undefined });
+  const ctx = { db, secret: config.secret || devSecret(config), now, scrypt, signer: opened.signer };
+  registerKey(ctx, opened);
   const api = createApi({ ctx, config, mailer, limiter });
   const squeezed = new Map();
 
@@ -66,6 +74,11 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   runClosing();
   const closingTimer = setInterval(runClosing, 60 * 1000);
   closingTimer.unref();
+  // Badges owed (a signing problem never loses a result, so this catches up) and expired share links removed, at start and hourly.
+  const runCredentials = () => { try { issueMissing(ctx); pruneShares(ctx); } catch (err) { logError('credentials', err); } };
+  runCredentials();
+  const credentialsTimer = setInterval(runCredentials, 60 * 60 * 1000);
+  credentialsTimer.unref();
 
   async function sendFile(req, res, file, info, extra = {}) {
     const ext = extname(file);
@@ -134,7 +147,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   async function handler(req, res) {
     try {
       const url = new URL(req.url, 'http://localhost');
-      if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+      if (url.pathname.startsWith('/api/') || PUBLIC_DOCS.has(url.pathname)) return await api(req, res, url);
       return await serveStatic(req, res, url);
     } catch (err) {
       logError('http', err);
@@ -143,7 +156,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); db.close(); } };
+  return { handler, db, ctx, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); clearInterval(credentialsTimer); db.close(); } };
 }
 
 // Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).

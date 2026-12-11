@@ -16,6 +16,10 @@ export function loadConfig(env = process.env) {
     secureCookies: env.SECURE_COOKIES ? env.SECURE_COOKIES === '1' : production,
     trustProxy: env.TRUST_PROXY === '1',
     devInbox: env.DEV_INBOX === '1',
+    // The private signing key, a JWK as JSON (scripts/make-signing-key.js makes one). Never stored in the database or the repo.
+    signingKey: env.SKILLINK_SIGNING_KEY || '',
+    // The address people open, for share links, for example https://skillink.example. Optional: without it links are returned as paths.
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     // Per-address limits do the real protecting. Per-IP limits stay generous because campuses and
     // mobile networks put many people behind one address.
     limits: {
@@ -34,6 +38,8 @@ export function loadConfig(env = process.env) {
     if (config.mail.driver !== 'resend') throw new Error('Production needs a real mail driver: set RESEND_API_KEY and MAIL_FROM.');
     if (!config.mail.from) throw new Error('Set MAIL_FROM, for example "Skillink <login@your-domain>".');
     if (config.devInbox) throw new Error('DEV_INBOX must not be enabled in production.');
+    if (!config.signingKey) throw new Error('Set SKILLINK_SIGNING_KEY to the private signing key (run scripts/make-signing-key.js).');
+    if (config.publicUrl && !/^https:\/\/[^/\s]+$/.test(config.publicUrl)) throw new Error('PUBLIC_URL must look like https://your-domain, with no path.');
   }
   return config;
 }

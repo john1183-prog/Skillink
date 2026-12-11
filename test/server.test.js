@@ -1,3 +1,4 @@
+import { generateSigningKey } from '../server/lib/jws.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -246,7 +247,15 @@ test('production refuses unsafe settings', () => {
   assert.throws(() => loadConfig(base), /mail driver/);
   assert.throws(() => loadConfig({ ...base, RESEND_API_KEY: 'k' }), /MAIL_FROM/);
   assert.throws(() => loadConfig({ ...base, RESEND_API_KEY: 'k', MAIL_FROM: 'a@b.co', DEV_INBOX: '1' }), /DEV_INBOX/);
-  assert.equal(loadConfig({ ...base, RESEND_API_KEY: 'k', MAIL_FROM: 'a@b.co' }).secureCookies, true);
+  const mailed = { ...base, RESEND_API_KEY: 'k', MAIL_FROM: 'a@b.co' };
+  assert.throws(() => loadConfig(mailed), /SKILLINK_SIGNING_KEY/, 'a server without a signing key could not issue a badge');
+  const SKILLINK_SIGNING_KEY = JSON.stringify(generateSigningKey().privateJwk);
+  assert.throws(() => loadConfig({ ...mailed, SKILLINK_SIGNING_KEY, PUBLIC_URL: 'http://skillink.example' }), /PUBLIC_URL/);
+  assert.throws(() => loadConfig({ ...mailed, SKILLINK_SIGNING_KEY, PUBLIC_URL: 'https://skillink.example/some/path' }), /PUBLIC_URL/);
+  const ok = loadConfig({ ...mailed, SKILLINK_SIGNING_KEY, PUBLIC_URL: 'https://skillink.example/' });
+  assert.equal(ok.secureCookies, true);
+  assert.equal(ok.publicUrl, 'https://skillink.example');
+  assert.equal(loadConfig({ ...mailed, SKILLINK_SIGNING_KEY }).publicUrl, '', 'the address is optional: links are then returned as paths');
 });
 
 test('email and device label helpers', () => {

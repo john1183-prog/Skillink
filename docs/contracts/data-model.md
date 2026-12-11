@@ -370,6 +370,18 @@ CREATE TABLE bank_versions (
 )
 ```
 
+```sql
+CREATE TABLE badge_log (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  badge_seq INTEGER NOT NULL,         -- the badge's position in the status list
+  badge_id TEXT NOT NULL,
+  event TEXT NOT NULL CHECK (event IN ('issued', 'superseded', 'revoked', 'erased')),
+  actor_role TEXT NOT NULL CHECK (actor_role IN ('system', 'candidate', 'reviewer', 'admin')),
+  reason TEXT NOT NULL DEFAULT ''
+)
+```
+
 ## Indexes
 
 ```sql
@@ -400,6 +412,8 @@ CREATE INDEX items_review_queue ON items(state, created_at)
 CREATE INDEX items_review_by ON items(state, review_by)
 CREATE UNIQUE INDEX contests_once ON contests(attempt_id)
 CREATE INDEX holds_attempt ON holds(attempt_id)
+CREATE UNIQUE INDEX badges_one_per_attempt ON badges(attempt_id)
+CREATE INDEX badge_log_position ON badge_log(badge_seq)
 ```
 
 ## Triggers
@@ -413,4 +427,9 @@ BEGIN SELECT RAISE(ABORT, 'audit_log_is_insert_only'); END
 CREATE TRIGGER audit_log_keep_24_months BEFORE DELETE ON audit_log
 WHEN OLD.at > (unixepoch('now') * 1000 - 63115200000)
 BEGIN SELECT RAISE(ABORT, 'audit_log_is_insert_only'); END
+CREATE TRIGGER badge_log_no_update BEFORE UPDATE ON badge_log
+BEGIN SELECT RAISE(ABORT, 'badge_log_is_insert_only'); END
+CREATE TRIGGER badge_log_keep_24_months BEFORE DELETE ON badge_log
+WHEN OLD.at > (unixepoch('now') * 1000 - 63115200000)
+BEGIN SELECT RAISE(ABORT, 'badge_log_is_insert_only'); END
 ```

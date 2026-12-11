@@ -11,6 +11,10 @@ import { loadContent } from './content/load.js';
 import { reportQuestion } from './exam/report.js';
 import { attemptResult, eligibility, getAttempt, getExtraTime, listAttempts, openContest, replyToHold, saveAnswers, setExtraTime, startAttempt, submitAttempt } from './exam/engine.js';
 import { POLICY } from './exam/policy.js';
+import { badgeOf, passportOf, statusList as statusListOf } from './credentials/badges.js';
+import { keysDocument } from './credentials/keys.js';
+import { createShare, listShares, revokeShare } from './credentials/shares.js';
+import { blockEmployer, getVisibility, listViews, putVisibility, unblockEmployer } from './credentials/visibility.js';
 import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
 
@@ -33,9 +37,11 @@ const PASSWORD_MESSAGES = {
   same_as_email: "Your password can't be your email.",
 };
 const FRESH_CODE_MS = 15 * 60 * 1000;
+// The two public documents (keys and status list) may be read by other sites and by caches, for five minutes.
+const PUBLIC_DOC = { 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
 const compile = (path) => {
   const keys = [];
-  const src = path.replace(/:([A-Za-z]+)/g, (_, k) => { keys.push(k); return '([^/]+)'; });
+  const src = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:([A-Za-z]+)/g, (_, k) => { keys.push(k); return '([^/]+)'; });
   return { re: new RegExp('^' + src + '$'), keys };
 };
 
@@ -417,6 +423,32 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, 200, setExtraTime(ctx, user, body.percent));
     },
 
+    // ---- Credentials (chat 8)
+    passportGet: ({ res, session }) => sendJson(res, 200, passportOf(ctx, needRole({ session }, 'candidate').user)),
+    badgeGet: ({ res, params, session }) => sendJson(res, 200, badgeOf(ctx, needRole({ session }, 'candidate').user, params.id)),
+    async shareCreate({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 201, createShare(ctx, user, await readJson(req, 4096), config.publicUrl));
+    },
+    shareList: ({ res, session }) => sendJson(res, 200, listShares(ctx, needRole({ session }, 'candidate').user)),
+    shareRevoke: ({ res, params, session }) => sendJson(res, 200, revokeShare(ctx, needRole({ session }, 'candidate').user, params.id)),
+    visibilityGet: ({ res, session }) => sendJson(res, 200, getVisibility(ctx, needRole({ session }, 'candidate').user)),
+    async visibilityPut({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, putVisibility(ctx, user, await readJson(req, 8192)));
+    },
+    viewsList: ({ res, session }) => sendJson(res, 200, listViews(ctx, needRole({ session }, 'candidate').user)),
+    async blockCreate({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      sendJson(res, 200, blockEmployer(ctx, user, (await readJson(req, 1024)).employerId));
+    },
+    blockDelete: ({ res, params, session }) => sendJson(res, 200, unblockEmployer(ctx, needRole({ session }, 'candidate').user, params.employerId)),
+    statusListGet({ res }) {
+      const l = statusListOf(ctx);
+      sendJson(res, 200, { statusList: l.token, expiresAt: l.expiresAt }, PUBLIC_DOC);
+    },
+    keysGet: ({ res }) => sendJson(res, 200, keysDocument(ctx), PUBLIC_DOC),
+
     inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
   };
 
@@ -455,6 +487,18 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/attempts/:id/report', handlers.attemptReport],
     ['GET', '/api/v1/me/extra-time', handlers.extraTimeGet],
     ['PUT', '/api/v1/me/extra-time', handlers.extraTimePut],
+    ['GET', '/api/v1/passport', handlers.passportGet],
+    ['GET', '/api/v1/badges/:id', handlers.badgeGet],
+    ['POST', '/api/v1/shares', handlers.shareCreate],
+    ['GET', '/api/v1/shares', handlers.shareList],
+    ['DELETE', '/api/v1/shares/:id', handlers.shareRevoke],
+    ['GET', '/api/v1/me/visibility', handlers.visibilityGet],
+    ['PUT', '/api/v1/me/visibility', handlers.visibilityPut],
+    ['GET', '/api/v1/me/views', handlers.viewsList],
+    ['POST', '/api/v1/me/blocks', handlers.blockCreate],
+    ['DELETE', '/api/v1/me/blocks/:employerId', handlers.blockDelete],
+    ['GET', '/status/badges.json', handlers.statusListGet],
+    ['GET', '/.well-known/skillink-keys.json', handlers.keysGet],
   ].map(([method, path, handler]) => ({ method, path, handler, ...compile(path) }));
   if (config.devInbox && !config.production) table.push({ method: 'GET', path: '/api/dev/inbox', handler: handlers.inbox, ...compile('/api/dev/inbox') });
 
