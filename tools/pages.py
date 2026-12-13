@@ -24,6 +24,7 @@ failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
     if not ok: failures.append(name)
+    if not ok and os.environ.get('GITHUB_ACTIONS'): print(('::error title=' + __file__.split('/')[-1] + ' check failed::' + name + ((' [' + str(detail)[:300] + ']') if detail else '')).replace('\n', ' ')[:900])
 for _ in range(40):
     try: urllib.request.urlopen(BASE + '/version.json', timeout=1).read(); break
     except Exception: time.sleep(0.25)
@@ -177,6 +178,9 @@ try:
             t0 = time.perf_counter(); r = urllib.request.urlopen(BASE + f'/p/{A}'); r.read(1); ts.append((time.perf_counter() - t0) * 1000); r.read()
         check('the first byte arrives in under 300 ms (median of 12)', statistics.median(ts) < 300, f'{statistics.median(ts):.0f} ms')
         browser.close()
+except Exception as _e:
+    if os.environ.get('GITHUB_ACTIONS'): print('::error title=' + __file__.split('/')[-1] + ' stopped::' + repr(_e).replace('\n', ' ')[:800])
+    raise
 finally:
     server.terminate()
 print(f'\n{len(failures)} failed' if failures else '\nall checks passed')

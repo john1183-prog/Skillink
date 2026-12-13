@@ -348,7 +348,7 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: none
 
-Response: 200 HTML: one badge, its state and the checks made. The holder’s name is shown only while the badge counts; a revoked badge shows no name. An unknown id gets the same 404 page as a dead link.
+Response: 200 HTML: one badge, its state and the checks made. The holder’s name is shown unless the badge is revoked or could not be checked; those two show no name. An unknown id gets the same 404 page as a dead link.
 
 Errors: only the common ones
 

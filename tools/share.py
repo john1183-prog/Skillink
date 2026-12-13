@@ -18,6 +18,7 @@ failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
     if not ok: failures.append(name)
+    if not ok and os.environ.get('GITHUB_ACTIONS'): print(('::error title=' + __file__.split('/')[-1] + ' check failed::' + name + ((' [' + str(detail)[:300] + ']') if detail else '')).replace('\n', ' ')[:900])
 
 # The four checks are the ones the learning surface uses: read them from tools/learning.py so there is one copy.
 src = open('tools/learning.py').read()
@@ -190,6 +191,9 @@ try:
         check('sign-out wipes the passport copy', not any(str(k).startswith('p:') for k in idb(page).get('kv', [])), str(idb(page)))
         check('no script errors on any screen', not errors, str(errors[:3]))
         browser.close()
+except Exception as _e:
+    if os.environ.get('GITHUB_ACTIONS'): print('::error title=' + __file__.split('/')[-1] + ' stopped::' + repr(_e).replace('\n', ' ')[:800])
+    raise
 finally:
     server.terminate()
 print('\nFAILED: ' + ', '.join(failures) if failures else '\nALL SHARE CHECKS PASSED'); sys.exit(1 if failures else 0)

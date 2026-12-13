@@ -18,6 +18,7 @@ failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
     if not ok: failures.append(name)
+    if not ok and os.environ.get('GITHUB_ACTIONS'): print(('::error title=' + __file__.split('/')[-1] + ' check failed::' + name + ((' [' + str(detail)[:300] + ']') if detail else '')).replace('\n', ' ')[:900])
 
 def last_code(email):
     with urllib.request.urlopen(BASE + '/api/dev/inbox') as r:
@@ -185,6 +186,9 @@ try:
             pg.screenshot(path=f'{OUT}/w{w}-desk.png')
             c.close()
         b.close()
+except Exception as _e:
+    if os.environ.get('GITHUB_ACTIONS'): print('::error title=' + __file__.split('/')[-1] + ' stopped::' + repr(_e).replace('\n', ' ')[:800])
+    raise
 finally:
     server.terminate()
 sys.exit(1 if failures else 0)

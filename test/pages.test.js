@@ -265,7 +265,7 @@ test('print and QR views: the QR is the link itself, drawn by the server, in the
   } finally { s.close(); }
 });
 
-test('/b/:id and /verify: the same verdicts for one badge, by id or by the signed code, and the holder’s name only while the badge counts', async () => {
+test('/b/:id and /verify: the same verdicts for one badge, by id or by the signed code, and no name beside a revoked badge', async () => {
   const s = await world();
   try {
     const [b] = await person(s, 'ann', 'Amara Okafor');

@@ -18,7 +18,7 @@ Nobody should be able to ask Skillink whether an email has an account.
 5. Staff sign in at a separate door and the answer never says whether an email is staff. [planned: chat 10]
 6. The 30 second resend cooldown and the rate limits apply to an email address whether or not it has an account, so a `429` says nothing about accounts.
 7. A dead share link, one that never existed and a malformed one return the same page, byte for byte, after the same single lookup; no open is recorded. A badge code that matches nothing and one that is a different length of junk look the same, and the code is never echoed back. [pages.test.js]
-   The passport page never prints or links a badge id, so revoking a link ends what it showed; `/b/:id` and `/verify` show a name only while the badge counts (E97).
+   The passport page never prints or links a badge id, so revoking a link ends what it showed; `/b/:id` and `/verify` show no name for a revoked badge or one that could not be checked (E97).
 8. Recruiter join with a free-mail address asks for a CAC number; it does not say whether that address is already in use.
 
 ## Known gaps, with owners
