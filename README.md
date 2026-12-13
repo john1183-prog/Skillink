@@ -31,10 +31,10 @@ In development, sign-in codes are printed in the terminal that runs the server, 
 | `NODE_ENV=production` | Refuses to start without the settings below |
 | `SERVER_SECRET` | 32+ random characters; signs sign-in codes (required in production) |
 | `SKILLINK_SIGNING_KEY` | The private signing key for badges, as JSON from `node scripts/make-signing-key.js` (required in production; dev and tests make their own). Never in the repo or the database |
-| `PUBLIC_URL` | The address people open, e.g. `https://skillink.example` (https, no path). Share links are built from it, never from the request. Optional |
+| `PUBLIC_URL` | The address people open, e.g. `https://skillink.example` (https, no path, at most 80 characters in production). Share links, the QR code and the link-preview tags are built from it, never from the request; without it the print view has no QR code and previews have no image. Optional |
 | `RESEND_API_KEY`, `MAIL_FROM` | Real email delivery, e.g. `Skillink <login@your-domain>` (required in production) |
 | `SECURE_COOKIES`, `TRUST_PROXY` | `1` behind HTTPS and a proxy; cookies are secure by default in production |
-| `IP_REQUESTS_PER_HOUR`, `IP_VERIFY_PER_10_MIN`, `IP_LOGIN_FAILURES_PER_15_MIN` | Per-IP limits (defaults are generous for shared networks) |
+| `IP_REQUESTS_PER_HOUR`, `IP_VERIFY_PER_10_MIN`, `IP_LOGIN_FAILURES_PER_15_MIN`, `IP_PAGES_PER_MIN`, `IP_BADGE_CHECKS_PER_MIN` | Per-IP limits (defaults are generous for shared networks); the last two are for the public pages and badge checks |
 
 ## Layout
 

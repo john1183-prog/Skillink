@@ -1,0 +1,54 @@
+/* Public pages (chat 9): the passport, badge and check pages that strangers open. No script, no inline style, no outside address.
+   Colours are the app's tokens. The QR block shows only in the print and QR views and on paper. */
+:root{--ink:#1e3a5f;--on-ink:#f6f1e4;--paper:#f6f1e4;--line:#d6cdb2;--desk:#d9d3c4;--text:#1b2230;--text-2:#4a5365;--good:#2f6b4f;--warn:#8a5a0b;--bad:#9b2c2c;--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+@media (min-width:1600px){html{font-size:125%}}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--desk);color:var(--text);font:1rem/1.5 var(--font);overflow-wrap:anywhere}
+.top{background:var(--ink);padding:.25rem 1rem}
+.brand{display:inline-block;padding:.65rem 0;color:var(--on-ink);font-weight:700;font-size:1.125rem;text-decoration:none}
+.card{flex:1 0 auto;width:100%;max-width:42rem;margin:1rem auto;padding:1.25rem 1rem 1.5rem;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+@media (max-width:42rem){.card{margin-top:0;border-width:0 0 1px;border-radius:0}}
+h1{margin:0 0 .5rem;font:700 1.625rem/1.2 var(--serif)}
+.who{font-size:clamp(1.5rem,5vw,2.25rem)}
+h2{margin:1.5rem 0 .5rem;font-size:1.125rem}
+p{margin:.5rem 0}
+a{color:var(--ink);text-underline-offset:.15em}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.muted{color:var(--text-2)}
+.verdict{margin:.25rem 0 1rem;font-size:1.25rem;font-weight:700}
+.badges{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+.b{display:grid;grid-template-columns:1fr auto;gap:.15rem .75rem;align-items:baseline;padding:.75rem .875rem;background:#fff;border:1px solid var(--line);border-left:6px solid var(--text-2);border-radius:10px}
+.skill{font-weight:700;font-size:1.0625rem}
+.tag{justify-self:end;padding:.1rem .6rem;border:2px solid currentColor;border-radius:999px;font-size:.8125rem;font-weight:700;white-space:nowrap;color:var(--text-2)}
+.how,.when{grid-column:1/-1;color:var(--text-2);font-size:.9375rem}
+.s-valid{border-left-color:var(--good)}.s-valid .tag{color:var(--good)}.s-valid .tag::before{content:"\2713\00a0"}
+.s-expiring{border-left-color:var(--warn)}.s-expiring .tag{color:var(--warn)}
+.s-expired .tag,.s-superseded .tag{border-style:dashed}
+.s-revoked{border-left-color:var(--bad)}.s-revoked .tag{color:var(--bad)}.s-revoked .tag::before{content:"\2715\00a0"}
+.s-unchecked{border-left:6px dashed var(--bad)}.s-unchecked .tag{color:var(--bad);border-style:dashed}
+.honest,.hint,.ends,.addr{color:var(--text-2);font-size:.9375rem}
+.rec{margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--line)}
+.checks{margin:.25rem 0 0;padding-left:1.25rem}
+.check{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.check label{flex:1 0 100%;font-weight:700}
+.check input{flex:1 1 12rem;min-height:3rem;padding:.5rem .75rem;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--text);font:inherit}
+.check button{min-height:3rem;padding:.5rem 1.25rem;border:0;border-radius:10px;background:var(--ink);color:var(--on-ink);font:inherit;font-weight:700;cursor:pointer}
+.foot{background:var(--ink);padding:.5rem 1rem}
+.foot nav{display:flex;flex-wrap:wrap;gap:0 1.25rem;max-width:42rem;margin:0 auto}
+.foot a{display:inline-block;padding:.75rem 0;color:var(--on-ink)}
+.qrbox{display:none;margin:1.25rem 0;text-align:center}
+.view-print .qrbox,.view-qr .qrbox{display:block}
+.qr{display:block;width:min(100%,18rem);height:auto;margin:0 auto;border:1px solid var(--line)}
+.view-qr .qr{width:min(100%,26rem)}
+.noqr{color:var(--text-2);font-style:italic}
+@media print{
+body{display:block;background:#fff;color:#000;font-size:12pt}
+.top{background:none;padding:0}.brand{color:#000}
+.foot,.rec,.hint,.check{display:none}
+.card{max-width:none;margin:0;padding:0;border:0;background:#fff}
+.b{break-inside:avoid;border-color:#000}
+.qrbox{display:block;break-inside:avoid;text-align:left}
+.qr{width:6cm;margin:0;border:0}
+a{color:#000;text-decoration:none}
+}

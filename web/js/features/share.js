@@ -6,13 +6,19 @@ import { band } from '../ui/band.js';
 import { errorBox, loading, offlineBox, stateBox } from '../ui/kit.js';
 import { toast } from '../ui/toast.js';
 import { loadCatalog } from '../core/catalog.js';
-import { DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, absoluteUrl, linkLine, shareText, sharable, whatsappUrl } from '../shared/badges.js';
+import { DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, absoluteUrl, linkLine, printPath, qrPath, shareText, sharable, whatsappUrl } from '../shared/badges.js';
 
 const ERR = {
   no_badges: 'Choose at least one badge that is still current.',
   bad_expiry: 'Choose how long the link should work.',
   too_many_links: 'You have 20 links open. Revoke one you no longer need, then make a new one.',
 };
+
+// Print and QR open the public page's own print and QR views in a new tab (E87). Plain links, so a blocked window cannot lose them.
+const views = (id, cls) => [
+  h('a', { class: cls, href: printPath(id), target: '_blank', rel: 'noopener', 'aria-label': 'Print view of this link, opens in a new tab' }, 'Print'),
+  h('a', { class: cls, href: qrPath(id), target: '_blank', rel: 'noopener', 'aria-label': 'QR code for this link, opens in a new tab' }, 'QR code'),
+];
 
 async function copy(text, input) {
   try { await navigator.clipboard.writeText(text); return toast('Link copied'); } catch { /* an older browser: select it instead */ }
@@ -41,7 +47,8 @@ export default function share({ query }) {
       h('div', { class: 'linkbox' }, input,
         h('div', { class: 'actions' },
           h('a', { class: 'btn sun', href: whatsappUrl(shareText(url)), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
-          h('button', { class: 'btn ghost', type: 'button', onclick: () => copy(url, input) }, 'Copy link'))),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => copy(url, input) }, 'Copy link'),
+          views(link.id, 'btn ghost'))),
       h('p', { class: 'muted' }, 'Anyone who has this link can see the badges you chose until it ends. You can take it back below, any time.'));
   }
 
@@ -86,7 +93,8 @@ export default function share({ query }) {
     const past = links.filter((l) => l.status !== 'active');
     const row = (l) => h('div', { class: 'link-row' },
       h('div', { class: 'grow' }, h('b', null, `${l.badgeIds.length} ${l.badgeIds.length === 1 ? 'badge' : 'badges'}`), h('span', { class: 'sub-line' }, linkLine(l, Date.now()))),
-      l.status === 'active' ? h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Revoke this link', onclick: (e) => revoke(l, e.currentTarget) }, 'Revoke') : null);
+      l.status === 'active' ? h('div', { class: 'row-actions' }, views(l.id, 'btn small ghost'),
+        h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Revoke this link', onclick: (e) => revoke(l, e.currentTarget) }, 'Revoke')) : null);
     parts.push(h('h2', { class: 'sub' }, 'Your links'),
       open.length ? open.map(row) : h('p', { class: 'muted' }, 'No link is open right now.'),
       past.length ? h('details', { class: 'xt' }, h('summary', null, `Ended links (${past.length})`), past.map(row)) : null);

@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: pip install playwright pillow && playwright install --with-deps chromium
+      - run: pip install playwright pillow opencv-python-headless && playwright install --with-deps chromium
       - run: python3 tools/flows.py
       - run: python3 tools/content.py
       # The learning surface (chat 6): every screen at eight widths with the four checks and the no-text-under-12-px check, the Compass
@@ -58,6 +58,15 @@ jobs:
         with:
           name: share-screens
           path: /tmp/share
+      # The public pages (chat 9): the passport, print, QR, dead-link, check and information pages in Chromium with JavaScript off at eight
+      # widths with the four checks, a hostile name, the verdict above the fold on a small phone, page weight and first byte, the preview
+      # tags and image, the QR code decoded back to the link, and the print layout as a PDF. Runs against the stamped build.
+      - run: python3 tools/pages.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-screens
+          path: /tmp/pages
   # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
   webcrypto:
     runs-on: ubuntu-latest
@@ -68,6 +77,21 @@ jobs:
           node-version-file: .nvmrc
       - run: pip install playwright && playwright install --with-deps chromium firefox webkit
       - run: python3 tools/webcrypto.py chromium firefox webkit
+  # The public pages (chat 9) in the other two engines: the eight widths with the four checks, JavaScript off. Chromium runs the rest in `flows`.
+  pages-browsers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pip install playwright pillow && playwright install --with-deps firefox webkit
+      - run: python3 tools/pages.py firefox webkit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages-screens-other-engines
+          path: /tmp/pages
   # The exam engine gates (chat 5): 200 candidates at once (answer save p95 under 100 ms) and the server killed mid-attempt
   # with no acknowledged answer lost. The server runs as its own process. A zero-pause stress run is printed, not gated.
   exam-gates:

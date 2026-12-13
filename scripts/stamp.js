@@ -4,6 +4,7 @@ import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shellFiles } from './shell-list.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = join(root, 'web');
@@ -23,7 +24,7 @@ await rm(out, { recursive: true, force: true });
 await cp(src, out, { recursive: true });
 
 const files = (await walk(out)).map((f) => '/' + relative(out, f).split(sep).join('/'));
-const shell = files.filter((f) => f !== '/sw.js');
+const shell = shellFiles(files);
 if (!shell.includes('/index.html')) throw new Error('index.html is missing from web/');
 
 const hash = createHash('sha256');

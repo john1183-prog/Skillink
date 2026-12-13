@@ -14,6 +14,7 @@ import { closeExpiredAttempts } from './exam/engine.js';
 import { openSigner, registerKey } from './credentials/keys.js';
 import { issueMissing } from './credentials/badges.js';
 import { pruneShares } from './credentials/shares.js';
+import { createPages } from './pages/public.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -60,6 +61,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const ctx = { db, secret: config.secret || devSecret(config), now, scrypt, signer: opened.signer };
   registerKey(ctx, opened);
   const api = createApi({ ctx, config, mailer, limiter });
+  const pages = createPages({ ctx, config }); // /p, /b, /verify, the information pages and the preview image: plain pages with their own errors
   const squeezed = new Map();
 
   // The review-by job (E43): once at start and then hourly, move live questions past their date to overdue.
@@ -148,6 +150,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     try {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/') || PUBLIC_DOCS.has(url.pathname)) return await api(req, res, url);
+      if (pages.match(url.pathname)) return await pages.handle(req, res, url);
       return await serveStatic(req, res, url);
     } catch (err) {
       logError('http', err);
@@ -156,7 +159,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, ctx, mailer, routes: api.routes, close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); clearInterval(credentialsTimer); db.close(); } };
+  return { handler, db, ctx, mailer, routes: [...api.routes, ...pages.routes], close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); clearInterval(credentialsTimer); db.close(); } };
 }
 
 // Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).

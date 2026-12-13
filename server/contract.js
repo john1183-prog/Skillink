@@ -87,9 +87,12 @@ export const ENDPOINTS = [
   E('status.list', 'GET', '/status/badges.json', 'public', 'none', 8, true, '', '200 { statusList, expiresAt }. The signed status list (statuslist+jwt) of revoked, superseded and erased badges by position. Public; caches may keep it for 5 minutes.'),
   E('keys', 'GET', '/.well-known/skillink-keys.json', 'public', 'none', 8, true, '', '200 { keys: [{ kid, kty, crv, alg: "EdDSA", use, x, createdAt, retiredAt? }] }. Public keys only, retired ones included. Public; caches may keep it for 5 minutes.'),
   // Public pages (server-rendered HTML, no JavaScript needed)
-  E('page.passport', 'GET', '/p/:id', 'public', 'public-id', 9, false, '', '200 HTML. A dead link gets 404 HTML that says "This link is no longer available. Ask for a new one." and records the open only when the link is live.'),
-  E('page.badge', 'GET', '/b/:id', 'public', 'public-id', 9, false, '', '200 HTML'),
-  E('page.verify', 'GET', '/verify', 'public', 'none', 9, false, '?code', '200 HTML'),
+  E('page.passport', 'GET', '/p/:id', 'public', 'public-id', 9, true, '?print | ?qr', '200 HTML: the person\u2019s name, one line per badge with its state, how it was proven and its dates, a verdict line, and the recruiter line. `?print` adds a print layout and the QR code, `?qr` shows the QR code large. A dead, unknown or malformed link gets 404 HTML that says \"This link is no longer available. Ask for a new one.\" and records the open only when the link is live (GET, not HEAD, not a link-preview robot). No script, hidden from search, never cached. 429 HTML when an address asks too often.'),
+  E('page.badge', 'GET', '/b/:id', 'public', 'public-id', 9, true, '', '200 HTML: one badge, its state and the checks made. The holder\u2019s name is shown only while the badge counts; a revoked badge shows no name. An unknown id gets the same 404 page as a dead link.'),
+  E('page.verify', 'GET', '/verify', 'public', 'none', 9, true, '?code (a badge id or the signed code)', '200 HTML: a form, or the result for a code. 404 when no badge matches, 400 when the code does not check out or is not a code. The code is never echoed back. A tighter allowance per address than the other pages.'),
+  E('page.how', 'GET', '/verify/how', 'public', 'none', 9, true, '', '200 HTML. How verification works.'),
+  E('page.limits', 'GET', '/verify/limits', 'public', 'none', 9, true, '', '200 HTML. Honest limits.'),
+  E('page.preview', 'GET', '/share-preview.png', 'public', 'none', 9, true, '', '200 PNG, 1200 by 630: the one static image link previews use. Cacheable by anyone.'),
   // Candidate side of recruiting
   E('visibility.get', 'GET', '/api/v1/me/visibility', 'candidate', 'self', 8, true, '', '200 { discoverable, shownBadgeIds, blockedEmployerIds }'),
   E('visibility.put', 'PUT', '/api/v1/me/visibility', 'candidate', 'self', 8, true, '{ discoverable, shownBadgeIds }', '200 { discoverable, shownBadgeIds, blockedEmployerIds }', ['bad_badges 400']),

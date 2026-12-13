@@ -17,9 +17,10 @@ Nobody should be able to ask Skillink whether an email has an account.
 4. The door never reveals an account. An existing email keeps its role whichever door it uses, and nobody is told they used the wrong door.
 5. Staff sign in at a separate door and the answer never says whether an email is staff. [planned: chat 10]
 6. The 30 second resend cooldown and the rate limits apply to an email address whether or not it has an account, so a `429` says nothing about accounts.
-7. A dead share link and one that never existed return the same page. A checked code that is wrong and one that is expired return the same message.
+7. A dead share link, one that never existed and a malformed one return the same page, byte for byte, after the same single lookup; no open is recorded. A badge code that matches nothing and one that is a different length of junk look the same, and the code is never echoed back. [pages.test.js]
+   The passport page never prints or links a badge id, so revoking a link ends what it showed; `/b/:id` and `/verify` show a name only while the badge counts (E97).
 8. Recruiter join with a free-mail address asks for a CAC number; it does not say whether that address is already in use.
 
 ## Known gaps, with owners
-- Rate-limit counters still live in memory and reset on restart (E6, chat 2).
+- Rate-limit counters still live in memory and reset on restart (E6, chat 2). The public pages' counters (E100) do too.
 - The timing of `auth/verify` for a missing code versus a wrong code has not been measured (backlog).

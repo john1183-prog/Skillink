@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, absoluteUrl, badgeMap, howVerified, linkLine, shareText, sharable, standing, verifiedCount, whatsappUrl,
+  DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, absoluteUrl, badgeMap, howVerified, linkLine, printPath, qrPath, shareText, sharable, standing, verifiedCount, whatsappUrl,
 } from '../web/js/shared/badges.js';
 import { roadmap } from '../web/js/shared/roadmap.js';
 import { loadContent } from '../server/content/load.js';
@@ -86,7 +86,7 @@ function serviceWorker() {
 
 test('the service worker never answers the API, the public documents or the public pages, and still serves the app', () => {
   const sw = serviceWorker();
-  for (const path of ['/api/v1/passport', '/status/badges.json', '/.well-known/skillink-keys.json', '/p/AbC123', '/b/AbC123', '/verify', '/verify?code=abc']) {
+  for (const path of ['/api/v1/passport', '/status/badges.json', '/.well-known/skillink-keys.json', '/p/AbC123', '/p/AbC123?print', '/b/AbC123', '/verify', '/verify?code=abc', '/verify/how', '/verify/limits', '/share-preview.png']) {
     assert.equal(sw(path), false, path);
     assert.equal(sw(path, { mode: 'navigate' }), false, path + ' (a page visit)');
   }
@@ -95,4 +95,11 @@ test('the service worker never answers the API, the public documents or the publ
   }
   assert.equal(sw('/passport', { mode: 'navigate', origin: 'https://other.example' }), false, 'other sites are not ours');
   assert.equal(sw('/passport', { mode: 'navigate', method: 'POST' }), false);
+});
+
+test('Print and QR open the public page of the same link, as paths on our own address, whatever the id holds', () => {
+  assert.equal(printPath('AbC_-123'), '/p/AbC_-123?print');
+  assert.equal(qrPath('AbC_-123'), '/p/AbC_-123?qr');
+  assert.equal(printPath('a b/../c?x=1#y'), '/p/a%20b%2F..%2Fc%3Fx%3D1%23y?print', 'an id never changes the path or adds a query');
+  assert.ok(!printPath('//evil.example').startsWith('//'));
 });

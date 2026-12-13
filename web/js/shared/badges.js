@@ -30,6 +30,9 @@ export function linkLine(l, now) {
   return `Works until ${dateOf(l.expiresAt)} · ${opened}`;
 }
 
+// The print view and the QR view are the public page of the same link (E87). Paths on our own address, so nothing here builds a host.
+export const printPath = (id) => `/p/${encodeURIComponent(id)}?print`;
+export const qrPath = (id) => `/p/${encodeURIComponent(id)}?qr`;
 export const shareText = (url) => `My verified skills on Skillink: ${url}`;
 export const whatsappUrl = (text) => 'https://wa.me/?text=' + encodeURIComponent(text);
 // The server answers with a path unless it was told its public address; either way the link people get is absolute.

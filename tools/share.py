@@ -2,7 +2,7 @@
 four checks, and runs the flows: result to WhatsApp in three taps, a correct link, copy, revoke in two taps, the three badge states,
 visibility with Seen by and blocks, the passport read offline, the sign-out wipe, keyboard only.
 Usage: python3 tools/share.py   Writes contact sheets to /tmp/share. Exits 1 if any check fails.
-(The link preview is made by the public page, which is chat 9; here the link and the message are checked.)"""
+(The public pages and the link preview are checked by tools/pages.py; here the link, the message, and the Print and QR buttons are.)"""
 import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
 from playwright.sync_api import sync_playwright
 from PIL import Image
@@ -11,7 +11,7 @@ PORT = 18127; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/share'; DATA = '/tm
 WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)  # a stamped build, so the service worker works as it does for real
-env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
+env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'PUBLIC_URL': f'http://127.0.0.1:{PORT}'}
 server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1.5)
 failures = []
@@ -105,6 +105,17 @@ try:
         row = db('SELECT id, badge_ids, expires_at - created_at FROM share_links')[0]
         check('the link covers the one badge and lasts 30 days', row[0] == url.rsplit('/', 1)[1] and json.loads(row[1]) == [bid1] and row[2] == 30 * 86_400_000, str(row))
         page.get_by_role('button', name='Copy link').click(); page.wait_for_selector('text=Link copied')
+        lid = url.rsplit('/', 1)[1]
+        box = page.locator('.linkbox'); pr = box.get_by_role('link', name='Print view of this link, opens in a new tab'); qrb = box.get_by_role('link', name='QR code for this link, opens in a new tab')
+        check('the new link has Print and QR code beside WhatsApp and Copy, for the same link', pr.count() == 1 and qrb.count() == 1 and pr.get_attribute('href') == f'/p/{lid}?print' and qrb.get_attribute('href') == f'/p/{lid}?qr' and pr.get_attribute('target') == '_blank' and 'noopener' in pr.get_attribute('rel'))
+        with ctx.expect_page() as pop: pr.click()
+        pop.value.wait_for_load_state(); pop.value.wait_for_selector('svg.qr')
+        check('Print opens the print view of that link in a new tab, with its QR code and address', pop.value.url == f'{BASE}/p/{lid}?print' and pop.value.locator('.qrbox').is_visible() and url in pop.value.inner_text('.qrbox'), pop.value.url); pop.value.close()
+        with ctx.expect_page() as pop: qrb.click()
+        pop.value.wait_for_load_state(); pop.value.wait_for_selector('svg.qr')
+        check('QR code opens the QR view of that link in a new tab', pop.value.url == f'{BASE}/p/{lid}?qr' and pop.value.locator('.view-qr svg.qr').count() == 1, pop.value.url); pop.value.close()
+        check('an open link in the list has Print, QR code and Revoke', page.locator('.link-row .row-actions').count() == 1 and page.locator('.link-row .row-actions a').count() == 2 and page.locator('.link-row .row-actions button').count() == 1)
+        check('the print view and the QR view are opens by a person, so each is counted once', db('SELECT COUNT(*) FROM link_opens')[0][0] == 2, str(db('SELECT COUNT(*) FROM link_opens')))
         check('Copy link puts the link on the clipboard', page.evaluate('() => navigator.clipboard.readText()') == url)
         check('the new link is listed as not opened yet', page.locator('.link-row', has_text='not opened yet').count() == 1)
 

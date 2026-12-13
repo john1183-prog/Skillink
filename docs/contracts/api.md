@@ -335,29 +335,56 @@ Response: 200 { keys: [{ kid, kty, crv, alg: "EdDSA", use, x, createdAt, retired
 Errors: only the common ones
 
 ### GET /p/:id
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: public-id. Planned for chat 9.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: public-id. Built.
 
-Request: none
+Request: `?print | ?qr`
 
-Response: 200 HTML. A dead link gets 404 HTML that says "This link is no longer available. Ask for a new one." and records the open only when the link is live.
+Response: 200 HTML: the person’s name, one line per badge with its state, how it was proven and its dates, a verdict line, and the recruiter line. `?print` adds a print layout and the QR code, `?qr` shows the QR code large. A dead, unknown or malformed link gets 404 HTML that says "This link is no longer available. Ask for a new one." and records the open only when the link is live (GET, not HEAD, not a link-preview robot). No script, hidden from search, never cached. 429 HTML when an address asks too often.
 
 Errors: only the common ones
 
 ### GET /b/:id
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: public-id. Planned for chat 9.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: public-id. Built.
 
 Request: none
 
-Response: 200 HTML
+Response: 200 HTML: one badge, its state and the checks made. The holder’s name is shown only while the badge counts; a revoked badge shows no name. An unknown id gets the same 404 page as a dead link.
 
 Errors: only the common ones
 
 ### GET /verify
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 9.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
-Request: `?code`
+Request: `?code (a badge id or the signed code)`
 
-Response: 200 HTML
+Response: 200 HTML: a form, or the result for a code. 404 when no badge matches, 400 when the code does not check out or is not a code. The code is never echoed back. A tighter allowance per address than the other pages.
+
+Errors: only the common ones
+
+### GET /verify/how
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 HTML. How verification works.
+
+Errors: only the common ones
+
+### GET /verify/limits
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 HTML. Honest limits.
+
+Errors: only the common ones
+
+### GET /share-preview.png
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 PNG, 1200 by 630: the one static image link previews use. Cacheable by anyone.
 
 Errors: only the common ones
 

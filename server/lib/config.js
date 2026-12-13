@@ -26,6 +26,8 @@ export function loadConfig(env = process.env) {
       ipRequestsPerHour: Number(env.IP_REQUESTS_PER_HOUR) || 60,
       ipVerifyPer10Min: Number(env.IP_VERIFY_PER_10_MIN) || 200,
       ipLoginFailuresPer15Min: Number(env.IP_LOGIN_FAILURES_PER_15_MIN) || 200,
+      pageIpPerMin: Number(env.IP_PAGES_PER_MIN) || 120, // the public pages, per address
+      verifyIpPerMin: Number(env.IP_BADGE_CHECKS_PER_MIN) || 30, // /verify with a code: a tighter allowance, because it looks things up
     },
     mail: {
       driver: env.MAIL_DRIVER || (env.RESEND_API_KEY ? 'resend' : 'console'),
@@ -40,6 +42,7 @@ export function loadConfig(env = process.env) {
     if (config.devInbox) throw new Error('DEV_INBOX must not be enabled in production.');
     if (!config.signingKey) throw new Error('Set SKILLINK_SIGNING_KEY to the private signing key (run scripts/make-signing-key.js).');
     if (config.publicUrl && !/^https:\/\/[^/\s]+$/.test(config.publicUrl)) throw new Error('PUBLIC_URL must look like https://your-domain, with no path.');
+    if (config.publicUrl.length > 80) throw new Error('PUBLIC_URL must be at most 80 characters, so the QR code on the print view fits.');
   }
   return config;
 }

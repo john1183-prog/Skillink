@@ -362,8 +362,9 @@ ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li
 /* Passport, badges and sharing (chat 8) */
 .check-row { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 6px 0; font-weight: 500; cursor: pointer; }
 .check-row input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); }
-.link-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--paper-line); }
-.link-row .grow { flex: 1; min-width: 0; }
+.link-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--paper-line); }
+.link-row .grow { flex: 1 1 140px; min-width: 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .link-row b { display: block; font: 600 17px var(--font-paper); }
 .link-row .sub-line { display: block; color: var(--text-3); font-size: 14px; }
 .linkbox { display: grid; gap: 10px; margin-top: 10px; }

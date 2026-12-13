@@ -64,6 +64,9 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | GET /p/:id | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | public-id |
 | GET /b/:id | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | public-id |
 | GET /verify | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /verify/how | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /verify/limits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /share-preview.png | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /api/v1/me/visibility |  | ✓ |  |  |  |  | self |
 | PUT /api/v1/me/visibility |  | ✓ |  |  |  |  | self |
 | GET /api/v1/me/views |  | ✓ |  |  |  |  | self |
