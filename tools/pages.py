@@ -103,8 +103,9 @@ try:
                   c = eb.new_context(viewport={'width': w, 'height': 900}, java_script_enabled=False); pg = c.new_page()
                   csp = []; pg.on('console', lambda m, csp=csp: csp.append(m.text) if m.type == 'error' and re.search(r'Content Security Policy|Refused to', m.text) else None)
                   pg.goto(BASE + path); pg.wait_for_selector(OPEN[name]); pg.wait_for_timeout(120)
-                  four(pg, f'{name}{tag} @{w}'); f = f'{OUT}/{name}{tag}-{w}.png'; pg.screenshot(path=f, full_page=True); shots.append(f)
+                  four(pg, f'{name}{tag} @{w}')
                   if w == 390: check(f'{name}{tag}: no script element and nothing refused by the page policy', pg.locator('script').count() == 0 and not csp, str(csp[:2]))
+                  f = f'{OUT}/{name}{tag}-{w}.png'; pg.screenshot(path=f, full_page=True); shots.append(f)
                   c.close()
               ims = [Image.open(f) for f in shots]; SH = 700; ims = [i.resize((max(1, int(i.width * SH / min(i.height, 4 * SH))), SH)) if i.height <= 4 * SH else i.crop((0, 0, i.width, 4 * SH)).resize((max(1, int(i.width * SH / (4 * SH))), SH)) for i in ims]
               sheet = Image.new('RGB', (max(sum(i.width for i in ims[:5]), sum(i.width for i in ims[5:])) + 40, SH * 2 + 10), 'white'); x = 0
