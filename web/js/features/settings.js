@@ -47,6 +47,14 @@ export default async function settings({ navigate }) {
       devices.replaceChildren();
       return;
     }
+    // The server answers with a file; fetching it here keeps a lost session from saving an error message as "my data".
+    const save = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+      const r = await api('/api/v1/me/export');
+      if (!r.ok) return toast(r.status === 429 ? 'You can download your data five times a day. Try again tomorrow.' : "Couldn't download right now. Check your connection.");
+      const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(r.data, null, 2)], { type: 'application/json' })), download: 'skillink-my-data.json' });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } }, 'Download my data');
     const remove = h('button', { class: 'btn ghost danger', type: 'button' }, 'Delete my account and data');
     remove.addEventListener('click', async () => {
       if (!armed) {
@@ -72,7 +80,8 @@ export default async function settings({ navigate }) {
         h('button', { class: 'btn ghost', type: 'button', onclick: async () => { await signOut(); toast('Signed out.'); } }, 'Sign out')),
       h('h3', { class: 'sub' }, 'Signed-in devices'),
       devices,
-      h('div', { class: 'actions' }, remove));
+      h('div', { class: 'actions' }, save, remove),
+      h('p', { class: 'muted' }, 'What we keep and why: ', h('a', { class: 'inline', href: '/privacy' }, 'Privacy'), ' and ', h('a', { class: 'inline', href: '/terms' }, 'Terms'), '.'));
     loadDevices();
   }
 

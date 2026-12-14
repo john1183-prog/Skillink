@@ -66,10 +66,13 @@ export function start(el) {
   return render(new URL(location.href), false);
 }
 
+// Pages the server writes itself (the public pages, privacy and terms): a link to one is an ordinary page load.
+const SERVER_PAGE = /^\/(p|b|verify|privacy|terms)(\/|$)/;
+
 function onClick(e) {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-  if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+  if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin || SERVER_PAGE.test(a.pathname)) return;
   e.preventDefault();
   navigate(a.pathname + a.search + a.hash);
 }

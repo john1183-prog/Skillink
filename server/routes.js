@@ -511,7 +511,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, out.repeat ? 200 : 201, out);
     },
     meExport({ res, session }) {
-      const { user } = needRole({ session }, 'candidate');
+      const { user } = need({ session });
       if (!limiter.allow(`export:user:${user.id}`, 5, 24 * HOUR)) throw new HttpError(429, 'too_many_exports', 'You can download your data five times a day. Try again tomorrow.');
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="skillink-my-data.json"', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(exportMe(ctx, user), null, 2));

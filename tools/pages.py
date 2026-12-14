@@ -18,7 +18,7 @@ PORT = 18128; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/pages'; DATA = '/tm
 WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)
-env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'PUBLIC_URL': BASE}
+env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'PUBLIC_URL': BASE, 'IP_PAGES_PER_MIN': '5000'}  # this tool renders hundreds of pages from one address; rate limits have their own tests
 server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 failures = []
 def check(name, ok, detail=''):
@@ -82,8 +82,8 @@ try:
     b_ids, B = person('bulk@example.com', 'B' * 100, ALL)
     DEAD = 'Z' * 22
     PAGES = [('passport', f'/p/{A}'), ('hostile', f'/p/{H}'), ('print', f'/p/{A}?print'), ('qr', f'/p/{A}?qr'), ('dead', f'/p/{DEAD}'), ('verify', '/verify'),
-             ('verify-result', f'/verify?code={a_ids[0]}'), ('badge', f'/b/{a_ids[0]}'), ('how', '/verify/how'), ('limits', '/verify/limits')]
-    OPEN = {'passport': '.b', 'hostile': '.b', 'print': '.qr', 'qr': '.qr', 'dead': '.verdict', 'verify': '.check', 'verify-result': '.b', 'badge': '.b', 'how': 'h2', 'limits': 'h2'}
+             ('verify-result', f'/verify?code={a_ids[0]}'), ('badge', f'/b/{a_ids[0]}'), ('how', '/verify/how'), ('limits', '/verify/limits'), ('privacy', '/privacy'), ('terms', '/terms')]
+    OPEN = {'passport': '.b', 'hostile': '.b', 'print': '.qr', 'qr': '.qr', 'dead': '.verdict', 'verify': '.check', 'verify-result': '.b', 'badge': '.b', 'how': 'h2', 'limits': 'h2', 'privacy': 'h2', 'terms': 'h2'}
 
     def four(pg, label):
         bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))

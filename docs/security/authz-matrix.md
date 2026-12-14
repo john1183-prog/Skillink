@@ -35,7 +35,7 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | PATCH /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | POST /api/v1/me/password |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
-| GET /api/v1/me/export |  | ✓ |  |  |  |  | self |
+| GET /api/v1/me/export |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | GET /api/v1/sessions |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/sessions/:id |  | ✓ | ✓ | ✓ | ✓ | ✓ | owner |
 | POST /api/v1/sync |  | ✓ |  |  |  |  | self |
@@ -66,6 +66,8 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | GET /verify | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /verify/how | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /verify/limits | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /privacy | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
+| GET /terms | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /share-preview.png | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | GET /api/v1/me/visibility |  | ✓ |  |  |  |  | self |
 | PUT /api/v1/me/visibility |  | ✓ |  |  |  |  | self |

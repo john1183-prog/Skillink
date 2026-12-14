@@ -306,7 +306,6 @@ test('Download my data: the caller\u2019s own records only, no secrets, a file d
     s.app.db.prepare("INSERT INTO share_links (id, user_id, badge_ids, created_at, expires_at) VALUES ('L1', 'cat', ?, ?, ?)").run(JSON.stringify([b.id]), s.clock.t, s.clock.t + DAY);
     s.app.db.prepare("INSERT INTO sync_items (user_id, id, type, payload, client_at, received_at) VALUES ('cat', 'p1', 'practice_result', '{\"examId\":\"e\",\"score\":3,\"total\":5}', 1, 1)").run();
     assert.equal((await s.call('GET', '/api/v1/me/export')).status, 401);
-    assert.equal((await s.call('GET', '/api/v1/me/export', { cookie: c.rev })).status, 403);
     const res = await fetch(`${s.base}/api/v1/me/export`, { headers: { cookie: c.cat } });
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-disposition'), /attachment; filename="skillink-my-data\.json"/);
@@ -323,6 +322,21 @@ test('Download my data: the caller\u2019s own records only, no secrets, a file d
     assert.equal(data.account.hasPassword, true);
     for (let i = 0; i < 4; i++) assert.equal((await s.call('GET', '/api/v1/me/export', { cookie: c.cat })).status, 200);
     assert.equal((await s.call('GET', '/api/v1/me/export', { cookie: c.cat })).json.error.code, 'too_many_exports');
+  } finally { s.close(); }
+});
+
+test('Download my data also works for a recruiter, and brings the employer record', async () => {
+  const { s, c } = await world();
+  try {
+    employer(s, 'emp1', 'boss@gmail.com');
+    const owner = s.user('own-emp1', 'recruiter');
+    const res = await s.call('GET', '/api/v1/me/export', { cookie: owner });
+    assert.equal(res.status, 200);
+    assert.equal(res.json.account.role, 'recruiter');
+    assert.equal(res.json.employer.name, 'Acme Ltd');
+    assert.deepEqual(res.json.exams, []);
+    assert.ok(!res.text.includes('ann@example.com'));
+    assert.equal((await s.call('GET', '/api/v1/me/export', { cookie: c.rev })).status, 200, 'a staff account can download its own record too');
   } finally { s.close(); }
 });
 

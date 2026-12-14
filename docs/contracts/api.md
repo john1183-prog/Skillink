@@ -101,7 +101,7 @@ Response: 200 { ok }. Deletes the account and everything of the person (docs/sec
 Errors: only the common ones
 
 ### GET /api/v1/me/export
-Who: candidate (candidate). Ownership: self. Built.
+Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Built.
 
 Request: none
 
@@ -376,6 +376,24 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 Request: none
 
 Response: 200 HTML. Honest limits.
+
+Errors: only the common ones
+
+### GET /privacy
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 HTML. What is kept, why, who sees it, for how long, and how to download or delete it. A draft until the lawyer has read it (P2); it says so at the top.
+
+Errors: only the common ones
+
+### GET /terms
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
+
+Request: none
+
+Response: 200 HTML. The rules for students, recruiters and anyone checking a badge. A draft until the lawyer has read it (P2).
 
 Errors: only the common ones
 

@@ -11,7 +11,7 @@ import { verifyBadge } from '../lib/jws.js';
 import { clientIp } from '../lib/http.js';
 import { logError } from '../lib/log.js';
 import { createLimiter } from '../lib/rate.js';
-import { HOW, LIMITS } from './copy.js';
+import { HOW, LIMITS, PRIVACY, TERMS } from './copy.js';
 import { cleanName, esc, layout, sendPage, shorten, timeTag } from './html.js';
 import { qrMatrix, qrSvg } from './qr.js';
 
@@ -50,7 +50,7 @@ function verdict(states) {
 
 export function createPages({ ctx, config }) {
   const limiter = createLimiter(ctx.now);
-  const routes = [['/p/:id'], ['/b/:id'], ['/verify'], ['/verify/how'], ['/verify/limits'], ['/share-preview.png']].map(([path]) => ({ method: 'GET', path }));
+  const routes = [['/p/:id'], ['/b/:id'], ['/verify'], ['/verify/how'], ['/verify/limits'], ['/privacy'], ['/terms'], ['/share-preview.png']].map(([path]) => ({ method: 'GET', path }));
 
   // One badge, three questions: does the database say it counts, does its signature and the status list agree, and is it this badge's own token.
   function check(row, t, keys, list) {
@@ -135,7 +135,7 @@ export function createPages({ ctx, config }) {
 
   function tooMany(req, res) { return sendPage(req, res, 429, plain('Too many requests', 'Too many requests. Wait a minute and try again.'), { 'Retry-After': '60' }); }
 
-  const match = (path) => path === '/verify' || path === '/verify/how' || path === '/verify/limits' || path === '/share-preview.png' || path.startsWith('/p/') || path.startsWith('/b/');
+  const match = (path) => path === '/verify' || path === '/verify/how' || path === '/verify/limits' || path === '/privacy' || path === '/terms' || path === '/share-preview.png' || path.startsWith('/p/') || path.startsWith('/b/');
 
   async function handle(req, res, url) {
     try {
@@ -147,7 +147,7 @@ export function createPages({ ctx, config }) {
       }
       if (!limiter.allow(`page:${clientIp(req, config)}`, config.limits.pageIpPerMin, 60_000)) return tooMany(req, res);
       if (path === '/verify') return verify(req, res, url);
-      if (path === '/verify/how' || path === '/verify/limits') { const p = path === '/verify/how' ? HOW : LIMITS; return sendPage(req, res, 200, layout({ title: p.title, description: p.description, body: p.body })); }
+      if (path === '/verify/how' || path === '/verify/limits' || path === '/privacy' || path === '/terms') { const p = { '/verify/how': HOW, '/verify/limits': LIMITS, '/privacy': PRIVACY, '/terms': TERMS }[path]; return sendPage(req, res, 200, layout({ title: p.title, description: p.description, body: p.body })); }
       if (path.startsWith('/p/')) return passport(req, res, path.slice(3), url);
       const id = path.slice(3), row = badgeRow(id);
       if (!row) return sendPage(req, res, 404, DEAD);

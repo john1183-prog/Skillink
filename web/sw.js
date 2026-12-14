@@ -5,7 +5,7 @@ const SHELL = "__SHELL__";
 const DEV = !Array.isArray(SHELL);
 const PREFIX = 'skillink-shell-';
 const CACHE = PREFIX + BUILD;
-const SERVER_ONLY = /^\/(api|status|\.well-known|p|b|verify|share-preview\.png)(\/|$)/;
+const SERVER_ONLY = /^\/(api|status|\.well-known|p|b|verify|privacy|terms|share-preview\.png)(\/|$)/;
 
 self.addEventListener('install', (event) => {
   if (DEV) return;

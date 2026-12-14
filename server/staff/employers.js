@@ -3,6 +3,7 @@
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { logError } from '../lib/log.js';
+import { CONTACT_EMAIL } from '../pages/copy.js';
 
 // decision -> [states it may start from, state it ends in]
 export const EMPLOYER_MOVES = {
@@ -59,7 +60,7 @@ export async function decideEmployer(ctx, actor, id, body, mailer) {
   let emailed = false;
   if (emailTo && mailer) {
     try {
-      await mailer.send({ to: emailTo, subject: `Your Skillink employer account is ${WORDS[updated.state]}`, text: `Your employer account on Skillink is now ${WORDS[updated.state]}.${why ? `\n\nReason: ${why}` : ''}\n\nQuestions? Write to skillink01@gmail.com.` });
+      await mailer.send({ to: emailTo, subject: `Your Skillink employer account is ${WORDS[updated.state]}`, text: `Your employer account on Skillink is now ${WORDS[updated.state]}.${why ? `\n\nReason: ${why}` : ''}\n\nQuestions? Write to ${CONTACT_EMAIL}.` });
       emailed = true;
     } catch (err) { logError('employer-mail', err); }
   }

@@ -58,7 +58,7 @@ export const ENDPOINTS = [
   E('me.patch', 'PATCH', '/api/v1/me', 'user', 'self', 2, true, '{ profile: { name?, institution?, level? } }', '200 { user }', ['bad_profile 400']),
   E('me.password', 'POST', '/api/v1/me/password', 'user', 'self', 2, true, '{ password, currentPassword? }', '200 { ok, user }. Other devices are signed out when a password is changed.', ['weak_password 400', 'wrong_current_password 403', 'too_many_attempts 429']),
   E('me.delete', 'DELETE', '/api/v1/me', 'user', 'self', 2, true, '', '200 { ok }. Deletes the account and everything of the person (docs/security/personal-data.md).'),
-  E('me.export', 'GET', '/api/v1/me/export', 'candidate', 'self', 10, true, '', '200 JSON download (Content-Disposition attachment): every record held about the caller, in the groups of the personal-data inventory, without the password hash, tokens, other people\u2019s data or staff names. Five a day.', ['too_many_exports 429']),
+  E('me.export', 'GET', '/api/v1/me/export', 'user', 'self', 10, true, '', '200 JSON download (Content-Disposition attachment): every record held about the caller, in the groups of the personal-data inventory, without the password hash, tokens, other people\u2019s data or staff names. Five a day.', ['too_many_exports 429']),
   E('sessions.list', 'GET', '/api/v1/sessions', 'user', 'self', 2, true, '', '200 { sessions: [{ id, device, createdAt, lastSeenAt, current }] }'),
   E('sessions.revoke', 'DELETE', '/api/v1/sessions/:id', 'user', 'owner', 2, true, '', '200 { ok }'),
   E('sync.push', 'POST', '/api/v1/sync', 'candidate', 'self', 2, true, '{ items: [{ id, type, payload, at }] }, up to 100', '200 { accepted: [id], rejected: [id] }', ['bad_items 400']),
@@ -92,6 +92,8 @@ export const ENDPOINTS = [
   E('page.verify', 'GET', '/verify', 'public', 'none', 9, true, '?code (a badge id or the signed code)', '200 HTML: a form, or the result for a code. 404 when no badge matches, 400 when the code does not check out or is not a code. The code is never echoed back. A tighter allowance per address than the other pages.'),
   E('page.how', 'GET', '/verify/how', 'public', 'none', 9, true, '', '200 HTML. How verification works.'),
   E('page.limits', 'GET', '/verify/limits', 'public', 'none', 9, true, '', '200 HTML. Honest limits.'),
+  E('page.privacy', 'GET', '/privacy', 'public', 'none', 10, true, '', '200 HTML. What is kept, why, who sees it, for how long, and how to download or delete it. A draft until the lawyer has read it (P2); it says so at the top.'),
+  E('page.terms', 'GET', '/terms', 'public', 'none', 10, true, '', '200 HTML. The rules for students, recruiters and anyone checking a badge. A draft until the lawyer has read it (P2).'),
   E('page.preview', 'GET', '/share-preview.png', 'public', 'none', 9, true, '', '200 PNG, 1200 by 630: the one static image link previews use. Cacheable by anyone.'),
   // Candidate side of recruiting
   E('visibility.get', 'GET', '/api/v1/me/visibility', 'candidate', 'self', 8, true, '', '200 { discoverable, shownBadgeIds, blockedEmployerIds }'),
