@@ -156,6 +156,8 @@ jobs:
           set -euo pipefail
           cd skillink.git
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # Mirror clones set remote.origin.mirror=true; disable it before pushing explicit refs.
+          git config remote.origin.mirror false
           git push --atomic \
             --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
             --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \
