@@ -35,10 +35,10 @@ jobs:
 
       - name: Clone complete repository history
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git clone --mirror "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git" skillink.git
+          git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" skillink.git
           cd skillink.git
           git config user.name "john1183-prog"
           git config user.email "johnodubayo@gmail.com"
@@ -46,9 +46,9 @@ jobs:
       - name: Validate refs and create recovery bundle
         id: backup
         env:
-          APPLY: \${{ inputs.apply }}
-          EXPECTED_MAIN: \${{ inputs.expected_main_sha }}
-          EXPECTED_V2: \${{ inputs.expected_v2_sha }}
+          APPLY: ${{ inputs.apply }}
+          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
+          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
         run: |
           set -euo pipefail
           cd skillink.git
@@ -149,16 +149,16 @@ jobs:
       - name: Publish rewritten refs with leases
         if: inputs.apply
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
-          EXPECTED_MAIN: \${{ inputs.expected_main_sha }}
-          EXPECTED_V2: \${{ inputs.expected_v2_sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
+          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
         run: |
           set -euo pipefail
           cd skillink.git
-          git remote set-url origin "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push --atomic \
-            --force-with-lease="refs/heads/main:\${EXPECTED_MAIN}" \
-            --force-with-lease="refs/heads/v2:\${EXPECTED_V2}" \
+            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
+            --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \
             origin \
             refs/heads/main:refs/heads/main \
             refs/heads/v2:refs/heads/v2
@@ -166,9 +166,9 @@ jobs:
       - name: Write run report
         if: always()
         env:
-          APPLY: \${{ inputs.apply }}
-          MAIN_SHA: \${{ steps.backup.outputs.main_sha }}
-          V2_SHA: \${{ steps.backup.outputs.v2_sha }}
+          APPLY: ${{ inputs.apply }}
+          MAIN_SHA: ${{ steps.backup.outputs.main_sha }}
+          V2_SHA: ${{ steps.backup.outputs.v2_sha }}
         run: |
           {
             echo "## Commit identity repair"
@@ -193,7 +193,7 @@ jobs:
         if: always() && steps.backup.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: skillink-identity-repair-\${{ github.run_id }}
+          name: skillink-identity-repair-${{ github.run_id }}
           path: |
             skillink-before-identity-repair.bundle
             affected-commits.txt
