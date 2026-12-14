@@ -35,10 +35,10 @@ jobs:
 
       - name: Clone complete repository history
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" skillink.git
+          git clone --mirror "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git" skillink.git
           cd skillink.git
           git config user.name "john1183-prog"
           git config user.email "johnodubayo@gmail.com"
@@ -46,9 +46,9 @@ jobs:
       - name: Validate refs and create recovery bundle
         id: backup
         env:
-          APPLY: ${{ inputs.apply }}
-          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
-          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
+          APPLY: \${{ inputs.apply }}
+          EXPECTED_MAIN: \${{ inputs.expected_main_sha }}
+          EXPECTED_V2: \${{ inputs.expected_v2_sha }}
         run: |
           set -euo pipefail
           cd skillink.git
@@ -95,12 +95,12 @@ jobs:
           for sha in commits:
               author, committer = subprocess.check_output(
                   ["git", "show", "-s", "--format=%ae%x00%ce", sha]
-              ).decode().rstrip("\\n").split("\\x00")
+              ).decode().rstrip("\n").split("\x00")
               if author == "build@skillink.invalid" or committer == "build@skillink.invalid":
                   affected.append(sha)
           print(f"Affected unique commits: {len(affected)}")
           with open("../affected-commits.txt", "w") as f:
-              f.write("\\n".join(affected) + ("\\n" if affected else ""))
+              f.write("\n".join(affected) + ("\n" if affected else ""))
           if len(affected) != 22:
               raise SystemExit(
                   f"Expected exactly 22 affected commits based on the prior audit; found {len(affected)}. Stop for review."
@@ -136,11 +136,11 @@ jobs:
           for sha in commits:
               author, committer = subprocess.check_output(
                   ["git", "show", "-s", "--format=%ae%x00%ce", sha]
-              ).decode().rstrip("\\n").split("\\x00")
+              ).decode().rstrip("\n").split("\x00")
               if "build@skillink.invalid" in (author, committer):
                   bad.append(sha)
           if bad:
-              print("\\n".join(bad))
+              print("\n".join(bad))
               raise SystemExit(f"{len(bad)} commits still contain the invalid identity.")
           print(f"Verified {len(commits)} reachable commits; no invalid author/committer emails remain.")
           PY
@@ -149,26 +149,26 @@ jobs:
       - name: Publish rewritten refs with leases
         if: inputs.apply
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
-          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_MAIN: \${{ inputs.expected_main_sha }}
+          EXPECTED_V2: \${{ inputs.expected_v2_sha }}
         run: |
           set -euo pipefail
           cd skillink.git
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --atomic \\
-            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \\
-            --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \\
-            origin \\
-            refs/heads/main:refs/heads/main \\
+          git remote set-url origin "https://x-access-token:\${GH_TOKEN}@github.com/\${GITHUB_REPOSITORY}.git"
+          git push --atomic \
+            --force-with-lease="refs/heads/main:\${EXPECTED_MAIN}" \
+            --force-with-lease="refs/heads/v2:\${EXPECTED_V2}" \
+            origin \
+            refs/heads/main:refs/heads/main \
             refs/heads/v2:refs/heads/v2
 
       - name: Write run report
         if: always()
         env:
-          APPLY: ${{ inputs.apply }}
-          MAIN_SHA: ${{ steps.backup.outputs.main_sha }}
-          V2_SHA: ${{ steps.backup.outputs.v2_sha }}
+          APPLY: \${{ inputs.apply }}
+          MAIN_SHA: \${{ steps.backup.outputs.main_sha }}
+          V2_SHA: \${{ steps.backup.outputs.v2_sha }}
         run: |
           {
             echo "## Commit identity repair"
@@ -193,7 +193,7 @@ jobs:
         if: always() && steps.backup.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: skillink-identity-repair-${{ github.run_id }}
+          name: skillink-identity-repair-\${{ github.run_id }}
           path: |
             skillink-before-identity-repair.bundle
             affected-commits.txt
