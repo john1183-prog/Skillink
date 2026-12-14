@@ -12,7 +12,9 @@ export async function ready(...skills) {
 // Starts, answers (the first `right` of ten correctly) and submits. The clock moves before submitting, because answers that
 // took longer than the clock allows would be held as a clock_mismatch.
 export async function attempt(s, cookie, right, { skill = SKILL, elapsedMs = 30_000 } = {}) {
-  const a = (await s.call('POST', '/api/v1/attempts', { cookie, body: { skillId: skill } })).json.attempt;
+  const start = await s.call('POST', '/api/v1/attempts', { cookie, body: { skillId: skill } });
+  if (!start.json?.attempt) throw new Error(`the attempt did not start: ${start.status} ${start.text.slice(0, 200)}`);
+  const a = start.json.attempt;
   await s.call('PUT', `/api/v1/attempts/${a.id}/answers`, { cookie, body: { answers: answersFor(s.app.db, a.id, right, { elapsedMs }) } });
   s.clock.t += 6 * MIN;
   return { a, r: (await s.call('POST', `/api/v1/attempts/${a.id}/submit`, { cookie })).json };

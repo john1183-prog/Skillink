@@ -11,10 +11,16 @@ import { loadContent } from './content/load.js';
 import { reportQuestion } from './exam/report.js';
 import { attemptResult, eligibility, getAttempt, getExtraTime, listAttempts, openContest, replyToHold, saveAnswers, setExtraTime, startAttempt, submitAttempt } from './exam/engine.js';
 import { POLICY } from './exam/policy.js';
-import { badgeOf, passportOf, statusList as statusListOf } from './credentials/badges.js';
+import { badgeOf, passportOf, revokeBadge, statusList as statusListOf } from './credentials/badges.js';
 import { keysDocument } from './credentials/keys.js';
 import { createShare, listShares, revokeShare } from './credentials/shares.js';
 import { blockEmployer, getVisibility, listViews, putVisibility, unblockEmployer } from './credentials/visibility.js';
+import { listQueue, decideQueue } from './staff/queue.js';
+import { decideEmployer, listEmployers } from './staff/employers.js';
+import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
+import { auditCsv, listAudit } from './staff/audit-view.js';
+import { createReport } from './reports.js';
+import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
 
@@ -449,6 +455,68 @@ export function createApi({ ctx, config, mailer, limiter }) {
     },
     keysGet: ({ res }) => sendJson(res, 200, keysDocument(ctx), PUBLIC_DOC),
 
+    // ---- Staff tools (chat 10). Every one needs a session started at the staff door; administrators only where the contract says so. ----
+    staffQueue({ res, url, session }) {
+      const { user } = staffSession(session);
+      const q = url.searchParams;
+      sendJson(res, 200, listQueue(ctx, user, { kind: q.get('kind') || undefined, state: q.get('state') || undefined, cursor: q.get('cursor') || undefined, limit: q.get('limit') || undefined }));
+    },
+    async staffQueueDecide({ req, res, params, session }) {
+      const { user } = staffSession(session);
+      sendJson(res, 200, decideQueue(ctx, user, params.kind, params.id, await readJson(req, 4096)));
+    },
+    async staffBadgeRevoke({ req, res, params, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 200, revokeBadge(ctx, { badgeId: params.id, actor: user, reason: (await readJson(req, 4096)).reason }));
+    },
+    staffEmployers({ res, url, session }) {
+      const { user } = staffSession(session, 'admin');
+      const q = url.searchParams;
+      sendJson(res, 200, listEmployers(ctx, user, { state: q.get('state') || undefined, cursor: q.get('cursor') || undefined, limit: q.get('limit') || undefined }));
+    },
+    async staffEmployerDecide({ req, res, params, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 200, await decideEmployer(ctx, user, params.id, await readJson(req, 4096), mailer));
+    },
+    staffJobsList({ res, url, session }) {
+      staffSession(session, 'admin');
+      sendJson(res, 200, listJobs(ctx, { state: url.searchParams.get('state') || 'all' }));
+    },
+    async staffJobCreate({ req, res, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 201, createJob(ctx, user, await readJson(req, 8192)));
+    },
+    async staffJobPatch({ req, res, params, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 200, patchJob(ctx, user, params.id, await readJson(req, 8192)));
+    },
+    staffJobExpire({ res, params, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 200, expireJob(ctx, user, params.id));
+    },
+    staffAudit({ res, url, session }) {
+      const { user } = staffSession(session, 'admin');
+      sendJson(res, 200, listAudit(ctx, user, Object.fromEntries(url.searchParams)));
+    },
+    staffAuditCsv({ res, url, session }) {
+      const { user } = staffSession(session, 'admin');
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="skillink-audit.csv"', 'Cache-Control': 'no-store' });
+      res.end(auditCsv(ctx, user, Object.fromEntries(url.searchParams)));
+    },
+
+    // ---- Reports and my data (chat 10). ----
+    async reportCreate({ req, res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      const out = createReport(ctx, user, await readJson(req, 4096));
+      sendJson(res, out.repeat ? 200 : 201, out);
+    },
+    meExport({ res, session }) {
+      const { user } = needRole({ session }, 'candidate');
+      if (!limiter.allow(`export:user:${user.id}`, 5, 24 * HOUR)) throw new HttpError(429, 'too_many_exports', 'You can download your data five times a day. Try again tomorrow.');
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="skillink-my-data.json"', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(exportMe(ctx, user), null, 2));
+    },
+
     inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
   };
 
@@ -475,6 +543,19 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/staff/items', handlers.staffItems],
     ['GET', '/api/v1/staff/items/mine.csv', handlers.staffItemsMine],
     ['GET', '/api/v1/staff/content/report', handlers.staffContentReport],
+    ['GET', '/api/v1/staff/queue', handlers.staffQueue],
+    ['POST', '/api/v1/staff/queue/:kind/:id/decide', handlers.staffQueueDecide],
+    ['POST', '/api/v1/staff/badges/:id/revoke', handlers.staffBadgeRevoke],
+    ['GET', '/api/v1/staff/employers', handlers.staffEmployers],
+    ['POST', '/api/v1/staff/employers/:id/decide', handlers.staffEmployerDecide],
+    ['GET', '/api/v1/staff/jobs', handlers.staffJobsList],
+    ['POST', '/api/v1/staff/jobs', handlers.staffJobCreate],
+    ['PATCH', '/api/v1/staff/jobs/:id', handlers.staffJobPatch],
+    ['POST', '/api/v1/staff/jobs/:id/expire', handlers.staffJobExpire],
+    ['GET', '/api/v1/staff/audit', handlers.staffAudit],
+    ['GET', '/api/v1/staff/audit.csv', handlers.staffAuditCsv],
+    ['POST', '/api/v1/reports', handlers.reportCreate],
+    ['GET', '/api/v1/me/export', handlers.meExport],
     ['GET', '/api/v1/skills/:skillId/eligibility', handlers.examEligibility],
     ['POST', '/api/v1/attempts', handlers.attemptStart],
     ['GET', '/api/v1/attempts', handlers.attemptList],

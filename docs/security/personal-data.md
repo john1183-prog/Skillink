@@ -41,4 +41,7 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 Phone numbers, home addresses, government ids, photographs, and any marker that follows a person across sites. Share-link opens record a time only. Analytics are counts by day, event and browser family.
 
 ## Who may read personal data
-Only the person, the staff role named above for a stated task, and the builder through the database. Every staff write is in the audit log. Reads by staff are logged for holds, contests and employer decisions (planned: chat 10).
+Only the person, the staff role named above for a stated task, and the builder through the database. Every staff write is in the audit log. Reads by staff are logged for holds, contests and the employer list (since chat 10): one `queue.read` or `employers.read` row names the ids that were shown, never the content. Reading the audit log is logged too (`audit.read`, first page of a search only, and `audit.exported`).
+
+## Your rights, in the app
+Download my data (`GET /me/export`, Settings) gives a JSON file of every group in the table above that belongs to the person, without the password hash, sign-in tokens, other people’s data or staff names. Delete my data (`DELETE /me`, Settings) removes the rows marked "removed" in one transaction; `test/staff-tools.test.js` checks every table that names a person afterwards. Staff screens never show an email address: employers show only the domain of the owner’s address, and holds, contests and reports show no address or name at all.

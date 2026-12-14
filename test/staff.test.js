@@ -242,9 +242,12 @@ test('a staff session ends after 12 hours; an ordinary one still lasts 90 days',
     const staffCookie = v.headers.get('set-cookie').split(';')[0];
     await s.addUser('cand1', 'candidate');
     const candCookie = `skillink_sid=${createSession({ db: s.app.db, now: () => s.clock.t }, 'cand1', 'test').token}`;
-    s.clock.t += 11 * 60 * MIN;
-    assert.equal((await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie })).data.user.role, 'reviewer');
-    s.clock.t += 2 * 60 * MIN; // 13 hours after sign-in, even though it was used 2 hours ago
+    // Busy all day: a request every 20 minutes keeps it past the 30-minute idle limit (E107), but never past 12 hours.
+    for (let i = 0; i < 33; i++) { s.clock.t += 20 * MIN; await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie }); }
+    assert.equal((await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie })).data.user.role, 'reviewer'); // 11 hours in
+    s.clock.t += 20 * MIN; await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie });
+    s.clock.t += 20 * MIN; await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie });
+    s.clock.t += 21 * MIN; // just over 12 hours after sign-in, though it was used 20 minutes ago
     assert.equal((await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie })).data.user, null);
     assert.equal((await s.call('GET', '/api/v1/me', undefined, { cookie: candCookie })).data.user.role, 'candidate');
   } finally { s.close(); }

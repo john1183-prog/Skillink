@@ -35,7 +35,7 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | PATCH /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | POST /api/v1/me/password |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
-| GET /api/v1/me/export |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
+| GET /api/v1/me/export |  | ✓ |  |  |  |  | self |
 | GET /api/v1/sessions |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/sessions/:id |  | ✓ | ✓ | ✓ | ✓ | ✓ | owner |
 | POST /api/v1/sync |  | ✓ |  |  |  |  | self |
@@ -75,7 +75,7 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | GET /api/v1/me/invites |  | ✓ |  |  |  |  | self |
 | POST /api/v1/invites/:id/decline |  | ✓ |  |  |  |  | owner |
 | POST /api/v1/invites/:id/block |  | ✓ |  |  |  |  | owner |
-| POST /api/v1/reports |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
+| POST /api/v1/reports |  | ✓ |  |  |  |  | self |
 | GET /api/v1/jobs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none |
 | POST /api/v1/employer |  |  | ✓ | ✓ |  |  | self |
 | GET /api/v1/employer |  |  | ✓ | ✓ |  |  | self |
@@ -105,3 +105,5 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | PATCH /api/v1/staff/jobs/:id |  |  |  |  |  | ✓ | staff |
 | POST /api/v1/staff/jobs/:id/expire |  |  |  |  |  | ✓ | staff |
 | GET /api/v1/staff/audit |  |  |  |  |  | ✓ | staff |
+| GET /api/v1/staff/audit.csv |  |  |  |  |  | ✓ | staff |
+| GET /api/v1/staff/jobs |  |  |  |  |  | ✓ | staff |

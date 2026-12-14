@@ -101,13 +101,13 @@ Response: 200 { ok }. Deletes the account and everything of the person (docs/sec
 Errors: only the common ones
 
 ### GET /api/v1/me/export
-Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Planned for chat 13.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: none
 
-Response: 200 JSON download: every record held about the caller, in the same groups as the personal-data inventory.
+Response: 200 JSON download (Content-Disposition attachment): every record held about the caller, in the groups of the personal-data inventory, without the password hash, tokens, other people’s data or staff names. Five a day.
 
-Errors: only the common ones
+Errors: `too_many_exports 429`
 
 ### GET /api/v1/sessions
 Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Built.
@@ -461,13 +461,13 @@ Response: 200 { ok }. Blocks the employer.
 Errors: only the common ones
 
 ### POST /api/v1/reports
-Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Planned for chat 10.
+Who: candidate (candidate). Ownership: self. Built.
 
 Request: `{ kind: "question" | "result" | "listing" | "recruiter", targetId, note? (1000 characters) }`
 
-Response: 201 { id }
+Response: 201 { id }, or 200 { id, repeat: true } when this person already has an open report on it. A practice question, one of the caller’s own results, a listing, or an employer that has viewed the caller; any other target is `bad_target`. Two different people reporting a question takes it out of the practice pack (E70).
 
-Errors: `bad_kind 400`
+Errors: `bad_kind 400`, `bad_target 400`, `bad_note 400`, `too_many_reports 429`
 
 ### GET /api/v1/jobs
 Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 12.
@@ -650,82 +650,100 @@ Response: 200 { skillId, items: [{ id, kind, difficulty, stem, code?, options?, 
 Errors: `unknown_skill 404`
 
 ### GET /api/v1/staff/queue
-Who: staff (reviewer, admin). Ownership: staff. Planned for chat 10.
+Who: staff (reviewer, admin). Ownership: staff. Built.
 
-Request: `?kind: "report" | "hold" | "contest", state, cursor`
+Request: `?kind: "report" | "hold" | "contest" (default report), state: "open" | "decided" (default open), cursor`
 
-Response: 200 { items, next }
+Response: 200 { items, next, counts: { report, hold, contest }, now }. Oldest first. Holds and contests carry decideBy (14 days after opening), late and daysLeft. No email or name appears. Reading holds or contests writes one audit row.
 
-Errors: only the common ones
+Errors: `bad_kind 400`, `bad_state 400`, `bad_cursor 400`
 
 ### POST /api/v1/staff/queue/:kind/:id/decide
-Who: staff (reviewer, admin). Ownership: staff. Planned for chat 10.
+Who: staff (reviewer, admin). Ownership: staff. Built.
 
-Request: `{ decision, reason }`
+Request: `{ decision, reason }. Report on a question: retire | keep; on a result: resolved | no_action; on a listing: expire | no_action; on a recruiter: suspend (admin only) | no_action. Hold: release | uphold. Contest: upheld | overturned.`
 
-Response: 200 { ok }
+Response: 200 { ok }. A decision on a report closes every open report about the same target. The author of a question never decides a report about it.
 
-Errors: `reason_required 400`, `bad_decision 400`, `bad_transition 409`
+Errors: `reason_required 400`, `bad_decision 400`, `bad_transition 409`, `reviewer_is_author 403`, `not_found 404`
 
 ### POST /api/v1/staff/badges/:id/revoke
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: `{ reason }`
 
-Response: 200 { ok }. The signed status list changes.
+Response: 200 { ok }. The signed status list changes, and the public pages say Revoked at once. The owner reads the reason on their own badge (E113), so the person writing it is told so.
 
-Errors: `reason_required 400`, `already_revoked 409`
+Errors: `reason_required 400`, `already_revoked 409`, `not_found 404`
 
 ### GET /api/v1/staff/employers
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: `?state, cursor`
 
-Response: 200 { items, next }
+Response: 200 { items: [{ id, state, name, website, hiringFor, roleTitle, cacNumber, ownerEmailDomain, reason, decidedAt, createdAt }], next, counts }. The owner’s email address is never shown, only its domain. Reading the list writes one audit row.
 
-Errors: only the common ones
+Errors: `bad_state 400`, `bad_cursor 400`
 
 ### POST /api/v1/staff/employers/:id/decide
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: `{ decision: "approve" | "needs_info" | "not_approved" | "suspend" | "reinstate", reason }`
 
-Response: 200 { employer }. Emails the recruiter the reason. A reason is required for every decision except approve and reinstate.
+Response: 200 { employer }. Emails the recruiter the reason, and `emailed` says whether the email went. A reason is required for every decision except approve and reinstate. pending: approve, needs_info, not_approved; needs_info: approve, not_approved; not_approved: approve; approved: suspend; suspended: reinstate.
 
-Errors: `reason_required 400`, `bad_transition 409`
+Errors: `bad_decision 400`, `reason_required 400`, `bad_transition 409`, `not_found 404`
 
 ### POST /api/v1/staff/jobs
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
-Request: `{ title, company, applyUrl, requiredSkillIds, expiresAt }`
+Request: `{ title, company, applyUrl, requiredSkillIds (1 to 10 catalogue skills), expiresAt (a date like 2027-03-31 or milliseconds; 1 hour to 180 days from now) }`
 
-Response: 201 { job }
+Response: 201 { job }. The apply address must be https and a public site.
 
 Errors: `bad_job 400`
 
 ### PATCH /api/v1/staff/jobs/:id
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: `{ title?, company?, applyUrl?, requiredSkillIds?, expiresAt? }`
 
-Response: 200 { job }
+Response: 200 { job }. A listing that has ended cannot be edited.
 
-Errors: `bad_job 400`
+Errors: `bad_job 400`, `job_expired 409`, `not_found 404`
 
 ### POST /api/v1/staff/jobs/:id/expire
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: none
 
-Response: 200 { ok }
+Response: 200 { ok }. Safe to repeat: only the first tap writes an audit row.
 
-Errors: only the common ones
+Errors: `not_found 404`
 
 ### GET /api/v1/staff/audit
-Who: admin (admin). Ownership: staff. Planned for chat 10.
+Who: admin (admin). Ownership: staff. Built.
 
 Request: `?action, subjectType, subjectId, cursor`
 
-Response: 200 { items: [{ seq, at, actorId, actorRole, action, subjectType, subjectId, detail }], next }
+Response: 200 { items: [{ seq, at, actorId, actorRole, action, subjectType, subjectId, detail }], next }. Newest first. The first page of a search writes one audit row.
+
+Errors: `bad_filter 400`, `bad_cursor 400`
+
+### GET /api/v1/staff/audit.csv
+Who: admin (admin). Ownership: staff. Built.
+
+Request: `?action, subjectType, subjectId`
+
+Response: 200 text/csv download of the same search, newest first, up to 5,000 rows. Every cell that a spreadsheet could read as a formula is neutralised (E40). Writes one audit row.
+
+Errors: `bad_filter 400`
+
+### GET /api/v1/staff/jobs
+Who: admin (admin). Ownership: staff. Built.
+
+Request: `?state: "live" | "expired" | "all"`
+
+Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, listedAt, expiresAt, live }] }. The public list for students is jobs.list (chat 12).
 
 Errors: only the common ones

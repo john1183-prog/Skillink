@@ -10,6 +10,9 @@ export const MAX_CODE_ATTEMPTS = 5;
 export const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 // A staff session is short and is never renewed: staff sign in again each working day (E29).
 export const STAFF_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+// A staff session also ends after 30 minutes without a request (E107). Only the 12-hour limit above ever ends it otherwise;
+// activity moves last_seen_at and never expires_at, so being busy cannot stretch the day.
+export const STAFF_IDLE_MS = 30 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 // Password hashing: scrypt (built into Node, so no dependency), a random salt per password, and a
@@ -233,7 +236,13 @@ export function getSession({ db, now }, token) {
     db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
     return null;
   }
-  if (row.via !== 'staff' && t - row.session_seen > DAY) {
+  if (row.via === 'staff') {
+    if (t - row.session_seen > STAFF_IDLE_MS) {
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+      return null;
+    }
+    if (t - row.session_seen > 5000) db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(t, id);
+  } else if (t - row.session_seen > DAY) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(t, t + SESSION_TTL_MS, id);
     db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(t, row.id);
   }

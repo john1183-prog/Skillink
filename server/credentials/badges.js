@@ -114,7 +114,7 @@ export function badgeOf(ctx, user, id) {
   const t = ctx.now();
   const v = view(b, t);
   return {
-    badge: { ...v, skillId: b.skill_id, bankVersion: b.bank_version, ...(b.revoked_at ? { revokedAt: b.revoked_at } : {}), ...(b.superseded_by ? { supersededBy: b.superseded_by } : {}) },
+    badge: { ...v, skillId: b.skill_id, bankVersion: b.bank_version, ...(b.revoked_at ? { revokedAt: b.revoked_at, revokeReason: b.revoke_reason } : {}), ...(b.superseded_by ? { supersededBy: b.superseded_by } : {}) },
     status: v.status,
     jws: b.jws,
   };
