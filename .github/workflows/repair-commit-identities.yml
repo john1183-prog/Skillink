@@ -1,0 +1,201 @@
+name: Repair commit identities
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Set true only after reviewing a successful dry-run report"
+        required: true
+        type: boolean
+        default: false
+      expected_main_sha:
+        description: "Exact main SHA reported by the dry run (required when apply=true)"
+        required: false
+        type: string
+      expected_v2_sha:
+        description: "Exact v2 SHA reported by the dry run (required when apply=true)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skillink-commit-identity-repair
+  cancel-in-progress: false
+
+jobs:
+  repair:
+    name: Audit and optionally repair main and v2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install git-filter-repo
+        run: python -m pip install --disable-pip-version-check git-filter-repo
+
+      - name: Clone complete repository history
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone --mirror "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" skillink.git
+          cd skillink.git
+          git config user.name "john1183-prog"
+          git config user.email "johnodubayo@gmail.com"
+
+      - name: Validate refs and create recovery bundle
+        id: backup
+        env:
+          APPLY: ${{ inputs.apply }}
+          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
+          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
+        run: |
+          set -euo pipefail
+          cd skillink.git
+          MAIN_SHA="$(git rev-parse refs/heads/main)"
+          V2_SHA="$(git rev-parse refs/heads/v2)"
+          echo "main_sha=$MAIN_SHA" >> "$GITHUB_OUTPUT"
+          echo "v2_sha=$V2_SHA" >> "$GITHUB_OUTPUT"
+          echo "Current main: $MAIN_SHA"
+          echo "Current v2:   $V2_SHA"
+
+          if [ "$MAIN_SHA" != "$V2_SHA" ]; then
+            echo "::error::main and v2 no longer point to the same commit. Stop for manual review."
+            exit 1
+          fi
+
+          if [ "$APPLY" = "true" ]; then
+            [ -n "$EXPECTED_MAIN" ] && [ -n "$EXPECTED_V2" ] || {
+              echo "::error::Both expected branch SHAs are required for apply=true."
+              exit 1
+            }
+            [ "$MAIN_SHA" = "$EXPECTED_MAIN" ] || {
+              echo "::error::main moved since dry run. Refusing to rewrite."
+              exit 1
+            }
+            [ "$V2_SHA" = "$EXPECTED_V2" ] || {
+              echo "::error::v2 moved since dry run. Refusing to rewrite."
+              exit 1
+            }
+          fi
+
+          git bundle create ../skillink-before-identity-repair.bundle --all
+
+      - name: Audit affected commits
+        id: audit
+        run: |
+          set -euo pipefail
+          cd skillink.git
+          python - <<'PY'
+          import subprocess
+          commits = subprocess.check_output(
+              ["git", "rev-list", "refs/heads/main", "refs/heads/v2"], text=True
+          ).splitlines()
+          affected = []
+          for sha in commits:
+              author, committer = subprocess.check_output(
+                  ["git", "show", "-s", "--format=%ae%x00%ce", sha]
+              ).decode().rstrip("\n").split("\x00")
+              if author == "build@skillink.invalid" or committer == "build@skillink.invalid":
+                  affected.append(sha)
+          print(f"Affected unique commits: {len(affected)}")
+          with open("../affected-commits.txt", "w") as f:
+              f.write("\n".join(affected) + ("\n" if affected else ""))
+          if len(affected) != 22:
+              raise SystemExit(
+                  f"Expected exactly 22 affected commits based on the prior audit; found {len(affected)}. Stop for review."
+              )
+          PY
+
+      - name: Rewrite selected branch histories
+        if: inputs.apply
+        run: |
+          set -euo pipefail
+          cd skillink.git
+          git filter-repo --force --refs refs/heads/main refs/heads/v2 --preserve-commit-hashes --commit-callback '
+          if commit.author_email == b"build@skillink.invalid":
+              commit.author_name = b"john1183-prog"
+              commit.author_email = b"johnodubayo@gmail.com"
+          if commit.committer_email == b"build@skillink.invalid":
+              commit.committer_name = b"john1183-prog"
+              commit.committer_email = b"johnodubayo@gmail.com"
+          '
+
+          NEW_MAIN="$(git rev-parse refs/heads/main)"
+          NEW_V2="$(git rev-parse refs/heads/v2)"
+          [ "$NEW_MAIN" = "$NEW_V2" ] || {
+            echo "::error::Rewritten branch tips diverged."
+            exit 1
+          }
+
+          python - <<'PY'
+          import subprocess
+          refs = ["refs/heads/main", "refs/heads/v2"]
+          commits = subprocess.check_output(["git", "rev-list", *refs], text=True).splitlines()
+          bad = []
+          for sha in commits:
+              author, committer = subprocess.check_output(
+                  ["git", "show", "-s", "--format=%ae%x00%ce", sha]
+              ).decode().rstrip("\n").split("\x00")
+              if "build@skillink.invalid" in (author, committer):
+                  bad.append(sha)
+          if bad:
+              print("\n".join(bad))
+              raise SystemExit(f"{len(bad)} commits still contain the invalid identity.")
+          print(f"Verified {len(commits)} reachable commits; no invalid author/committer emails remain.")
+          PY
+          git fsck --connectivity-only --no-reflogs
+
+      - name: Publish rewritten refs with leases
+        if: inputs.apply
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
+          EXPECTED_V2: ${{ inputs.expected_v2_sha }}
+        run: |
+          set -euo pipefail
+          cd skillink.git
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --atomic \
+            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
+            --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \
+            origin \
+            refs/heads/main:refs/heads/main \
+            refs/heads/v2:refs/heads/v2
+
+      - name: Write run report
+        if: always()
+        env:
+          APPLY: ${{ inputs.apply }}
+          MAIN_SHA: ${{ steps.backup.outputs.main_sha }}
+          V2_SHA: ${{ steps.backup.outputs.v2_sha }}
+        run: |
+          {
+            echo "## Commit identity repair"
+            echo
+            echo "- Mode: $([ "$APPLY" = "true" ] && echo APPLY || echo DRY RUN)"
+            echo "- Starting main: $MAIN_SHA"
+            echo "- Starting v2: $V2_SHA"
+            echo "- Target identity: john1183-prog <johnodubayo@gmail.com>"
+            echo "- Invalid identity: build@skillink.invalid"
+            echo "- Scope: main and v2 only"
+            echo "- Expected affected unique commits: 22"
+            if [ "$APPLY" = "true" ]; then
+              echo "- Push: attempted after verification, using atomic force-with-lease"
+            else
+              echo "- Push: not performed"
+              echo
+              echo "Review the audit and backup artifact. To apply, rerun with apply=true and copy both starting SHAs above into the expected SHA inputs."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload recovery bundle and audit
+        if: always() && steps.backup.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: skillink-identity-repair-${{ github.run_id }}
+          path: |
+            skillink-before-identity-repair.bundle
+            affected-commits.txt
+          if-no-files-found: warn
+          retention-days: 30
