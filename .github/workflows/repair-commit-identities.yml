@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           cd skillink.git
-          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push --atomic \
             --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
             --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \
