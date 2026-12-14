@@ -95,12 +95,12 @@ jobs:
           for sha in commits:
               author, committer = subprocess.check_output(
                   ["git", "show", "-s", "--format=%ae%x00%ce", sha]
-              ).decode().rstrip("\n").split("\x00")
+              ).decode().rstrip("\\n").split("\\x00")
               if author == "build@skillink.invalid" or committer == "build@skillink.invalid":
                   affected.append(sha)
           print(f"Affected unique commits: {len(affected)}")
           with open("../affected-commits.txt", "w") as f:
-              f.write("\n".join(affected) + ("\n" if affected else ""))
+              f.write("\\n".join(affected) + ("\\n" if affected else ""))
           if len(affected) != 22:
               raise SystemExit(
                   f"Expected exactly 22 affected commits based on the prior audit; found {len(affected)}. Stop for review."
@@ -136,11 +136,11 @@ jobs:
           for sha in commits:
               author, committer = subprocess.check_output(
                   ["git", "show", "-s", "--format=%ae%x00%ce", sha]
-              ).decode().rstrip("\n").split("\x00")
+              ).decode().rstrip("\\n").split("\\x00")
               if "build@skillink.invalid" in (author, committer):
                   bad.append(sha)
           if bad:
-              print("\n".join(bad))
+              print("\\n".join(bad))
               raise SystemExit(f"{len(bad)} commits still contain the invalid identity.")
           print(f"Verified {len(commits)} reachable commits; no invalid author/committer emails remain.")
           PY
@@ -155,12 +155,12 @@ jobs:
         run: |
           set -euo pipefail
           cd skillink.git
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --atomic \
-            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \
-            --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \
-            origin \
-            refs/heads/main:refs/heads/main \
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --atomic \\
+            --force-with-lease="refs/heads/main:${EXPECTED_MAIN}" \\
+            --force-with-lease="refs/heads/v2:${EXPECTED_V2}" \\
+            origin \\
+            refs/heads/main:refs/heads/main \\
             refs/heads/v2:refs/heads/v2
 
       - name: Write run report
