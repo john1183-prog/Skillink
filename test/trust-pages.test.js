@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boot } from './helpers/exam.js';
-import { CONTACT_EMAIL, PRIVACY, REVIEWED_BY_LAWYER, TERMS } from '../server/pages/copy.js';
+import { CONTACT_EMAIL, PRIVACY, REVIEWED_BY_LAWYER, TERMS, legalPagesVisible } from '../server/pages/copy.js';
 
 // Chat 10 (E114): Privacy and Terms are plain server pages like /verify/how, written from the personal-data inventory.
 const inventory = readFileSync(new URL('../docs/security/personal-data.md', import.meta.url), 'utf8');
 
 test('privacy and terms are plain pages: 200, html, a strict policy, no script, no inline style, no outside address', async () => {
+  process.env.SHOW_LEGAL_DRAFTS = '1'; // a preview: production never sets it (E114)
   const s = await boot();
   try {
     for (const [path, page] of [['/privacy', PRIVACY], ['/terms', TERMS]]) {
@@ -21,7 +22,27 @@ test('privacy and terms are plain pages: 200, html, a strict policy, no script, 
       assert.ok(html.includes(`mailto:${CONTACT_EMAIL}`), 'a way to reach a person');
       assert.equal((await fetch(s.base + path, { method: 'POST' })).status, 405);
     }
+  } finally { s.close(); delete process.env.SHOW_LEGAL_DRAFTS; }
+});
+
+test('until the lawyer has read them the pages are not served, and nothing in the app links to them (E114)', async () => {
+  delete process.env.SHOW_LEGAL_DRAFTS;
+  assert.equal(legalPagesVisible({}), REVIEWED_BY_LAWYER);
+  assert.equal(legalPagesVisible({ SHOW_LEGAL_DRAFTS: '1' }), true);
+  assert.equal(legalPagesVisible({ SHOW_LEGAL_DRAFTS: '0' }), REVIEWED_BY_LAWYER);
+  const s = await boot();
+  try {
+    if (!REVIEWED_BY_LAWYER) for (const path of ['/privacy', '/terms']) {
+      const res = await fetch(s.base + path);
+      assert.equal(res.status, 404, path);
+      assert.doesNotMatch(await res.text(), /We do not collect|You must be 18/, 'none of the draft text is served');
+    }
   } finally { s.close(); }
+  if (!REVIEWED_BY_LAWYER) for (const f of ['help', 'settings', 'about', 'home']) {
+    let text = '';
+    try { text = readFileSync(new URL(`../web/js/features/${f}.js`, import.meta.url), 'utf8'); } catch { continue; }
+    assert.doesNotMatch(text, /['"]\/(privacy|terms)['"]/, `${f}.js links to a page that is switched off`);
+  }
 });
 
 test('the draft notice shows exactly while the lawyer has not reviewed the pages', () => {

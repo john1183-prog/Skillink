@@ -80,8 +80,7 @@ export default async function settings({ navigate }) {
         h('button', { class: 'btn ghost', type: 'button', onclick: async () => { await signOut(); toast('Signed out.'); } }, 'Sign out')),
       h('h3', { class: 'sub' }, 'Signed-in devices'),
       devices,
-      h('div', { class: 'actions' }, save, remove),
-      h('p', { class: 'muted' }, 'What we keep and why: ', h('a', { class: 'inline', href: '/privacy' }, 'Privacy'), ' and ', h('a', { class: 'inline', href: '/terms' }, 'Terms'), '.'));
+      h('div', { class: 'actions' }, save, remove));
     loadDevices();
   }
 

@@ -384,7 +384,7 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: none
 
-Response: 200 HTML. What is kept, why, who sees it, for how long, and how to download or delete it. A draft until the lawyer has read it (P2); it says so at the top.
+Response: 200 HTML. What is kept, why, who sees it, for how long, and how to download or delete it. 404 until the lawyer has read it (E114, P2); a preview with SHOW_LEGAL_DRAFTS=1 says it is a draft at the top.
 
 Errors: only the common ones
 
@@ -393,7 +393,7 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: none
 
-Response: 200 HTML. The rules for students, recruiters and anyone checking a badge. A draft until the lawyer has read it (P2).
+Response: 200 HTML. The rules for students, recruiters and anyone checking a badge. 404 until the lawyer has read it (E114, P2).
 
 Errors: only the common ones
 

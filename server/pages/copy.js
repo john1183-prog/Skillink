@@ -40,6 +40,9 @@ export const LIMITS = {
 // test/trust-pages.test.js fails if the flag and the notice ever disagree.
 export const CONTACT_EMAIL = 'skillink01@gmail.com';
 export const REVIEWED_BY_LAWYER = false;
+// Until the lawyer has read them the pages are not served at all (E114, decided 15 Dec 2026): /privacy and /terms answer 404 and no screen links
+// to them. SHOW_LEGAL_DRAFTS=1 turns them on for a preview or a browser check; production never sets it. The launch gate flips REVIEWED_BY_LAWYER.
+export const legalPagesVisible = (env = process.env) => REVIEWED_BY_LAWYER || env.SHOW_LEGAL_DRAFTS === '1';
 const DRAFT = REVIEWED_BY_LAWYER ? '' : '<p class="draft"><strong>Draft.</strong> A lawyer has not yet reviewed this page. It describes what Skillink does today, and it will be checked against the Nigeria Data Protection Act 2023 before the public launch.</p>';
 const mail = `<a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>`;
 

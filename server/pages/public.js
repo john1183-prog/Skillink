@@ -11,7 +11,7 @@ import { verifyBadge } from '../lib/jws.js';
 import { clientIp } from '../lib/http.js';
 import { logError } from '../lib/log.js';
 import { createLimiter } from '../lib/rate.js';
-import { HOW, LIMITS, PRIVACY, TERMS } from './copy.js';
+import { HOW, LIMITS, PRIVACY, TERMS, legalPagesVisible } from './copy.js';
 import { cleanName, esc, layout, sendPage, shorten, timeTag } from './html.js';
 import { qrMatrix, qrSvg } from './qr.js';
 
@@ -147,7 +147,8 @@ export function createPages({ ctx, config }) {
       }
       if (!limiter.allow(`page:${clientIp(req, config)}`, config.limits.pageIpPerMin, 60_000)) return tooMany(req, res);
       if (path === '/verify') return verify(req, res, url);
-      if (path === '/verify/how' || path === '/verify/limits' || path === '/privacy' || path === '/terms') { const p = { '/verify/how': HOW, '/verify/limits': LIMITS, '/privacy': PRIVACY, '/terms': TERMS }[path]; return sendPage(req, res, 200, layout({ title: p.title, description: p.description, body: p.body })); }
+      if ((path === '/privacy' || path === '/terms') && !legalPagesVisible()) return sendPage(req, res, 404, plain('Page not found', 'There is nothing at this address.'));
+    if (path === '/verify/how' || path === '/verify/limits' || path === '/privacy' || path === '/terms') { const p = { '/verify/how': HOW, '/verify/limits': LIMITS, '/privacy': PRIVACY, '/terms': TERMS }[path]; return sendPage(req, res, 200, layout({ title: p.title, description: p.description, body: p.body })); }
       if (path.startsWith('/p/')) return passport(req, res, path.slice(3), url);
       const id = path.slice(3), row = badgeRow(id);
       if (!row) return sendPage(req, res, 404, DEAD);
