@@ -1,4 +1,4 @@
-// Curated opportunities entered by an administrator (chat 10, E110). Every field is checked here, and the apply address has
+// Curated opportunities entered by an administrator (chat 10, E109). Every field is checked here, and the apply address has
 // to be a plain https address, because students are sent to it by a link.
 import { randomBytes } from 'node:crypto';
 import { HttpError } from '../lib/http.js';

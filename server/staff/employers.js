@@ -1,4 +1,4 @@
-// Employer verification (chat 10, E109). An administrator decides, with a written reason for everything except approving or
+// Employer verification (chat 10, E108). An administrator decides, with a written reason for everything except approving or
 // reinstating. The recruiter is emailed the reason. Reading the list is logged, because it shows who is hiring and who they are.
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';

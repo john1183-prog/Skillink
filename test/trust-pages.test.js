@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { boot } from './helpers/exam.js';
 import { CONTACT_EMAIL, PRIVACY, REVIEWED_BY_LAWYER, TERMS } from '../server/pages/copy.js';
 
-// Chat 10 (E115): Privacy and Terms are plain server pages like /verify/how, written from the personal-data inventory.
+// Chat 10 (E114): Privacy and Terms are plain server pages like /verify/how, written from the personal-data inventory.
 const inventory = readFileSync(new URL('../docs/security/personal-data.md', import.meta.url), 'utf8');
 
 test('privacy and terms are plain pages: 200, html, a strict policy, no script, no inline style, no outside address', async () => {

@@ -1,4 +1,4 @@
-// "Download my data" (chat 10, E112): every record held about the caller, in the groups of docs/security/personal-data.md.
+// "Download my data" (chat 10, E111): every record held about the caller, in the groups of docs/security/personal-data.md.
 // It never holds the password hash, a session token, a signing key, anyone else's data, or a staff member's identity.
 const json = (s, d = null) => { try { return JSON.parse(s); } catch { return d; } };
 

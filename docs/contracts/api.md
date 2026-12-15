@@ -690,7 +690,7 @@ Who: admin (admin). Ownership: staff. Built.
 
 Request: `{ reason }`
 
-Response: 200 { ok }. The signed status list changes, and the public pages say Revoked at once. The owner reads the reason on their own badge (E113), so the person writing it is told so.
+Response: 200 { ok }. The signed status list changes, and the public pages say Revoked at once. The owner reads the reason on their own badge (E112), so the person writing it is told so.
 
 Errors: `reason_required 400`, `already_revoked 409`, `not_found 404`
 

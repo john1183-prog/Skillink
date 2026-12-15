@@ -56,7 +56,7 @@ test('the real app holds both JavaScript limits', async () => {
   assert.deepEqual(verdict(r), []);
 });
 
-// ---- E116: the staff screens have their own limit and never reach a student's phone ----------------------------------------
+// ---- E115: the staff screens have their own limit and never reach a student's phone ----------------------------------------
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { shellFiles } from '../scripts/shell-list.js';
 

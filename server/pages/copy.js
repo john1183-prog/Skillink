@@ -34,7 +34,7 @@ export const LIMITS = {
 <p><a href="/verify/how">How verification works</a></p></main>`,
 };
 
-// ---- Privacy and Terms (chat 10, E115) ---------------------------------------------------------------------------------------
+// ---- Privacy and Terms (chat 10, E114) ---------------------------------------------------------------------------------------
 // Written from docs/security/personal-data.md, so each line says what the app really does. They are drafts until the lawyer (P2)
 // has read them: while REVIEWED_BY_LAWYER is false both pages say so at the top. The launch gate (chat 13) flips it, and
 // test/trust-pages.test.js fails if the flag and the notice ever disagree.

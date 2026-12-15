@@ -242,7 +242,7 @@ test('a staff session ends after 12 hours; an ordinary one still lasts 90 days',
     const staffCookie = v.headers.get('set-cookie').split(';')[0];
     await s.addUser('cand1', 'candidate');
     const candCookie = `skillink_sid=${createSession({ db: s.app.db, now: () => s.clock.t }, 'cand1', 'test').token}`;
-    // Busy all day: a request every 20 minutes keeps it past the 30-minute idle limit (E107), but never past 12 hours.
+    // Busy all day: a request every 20 minutes keeps it past the 30-minute idle limit (E106), but never past 12 hours.
     for (let i = 0; i < 33; i++) { s.clock.t += 20 * MIN; await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie }); }
     assert.equal((await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie })).data.user.role, 'reviewer'); // 11 hours in
     s.clock.t += 20 * MIN; await s.call('GET', '/api/v1/me', undefined, { cookie: staffCookie });

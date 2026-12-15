@@ -1,4 +1,4 @@
-// A candidate reports a practice question, one of their results, a job listing or a recruiter (chat 10, E111). The target is
+// A candidate reports a practice question, one of their results, a job listing or a recruiter (chat 10, E110). The target is
 // checked the same way for every kind, and every bad target gets the same answer, so this cannot be used to find out which
 // ids exist. Exam questions are reported from inside an exam (E70), not here.
 import { randomBytes } from 'node:crypto';

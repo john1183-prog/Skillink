@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { boot, MIN } from './helpers/exam.js';
 import { STAFF_IDLE_MS } from '../server/lib/auth.js';
 
-// Chat 10, E107: a staff session ends after 30 minutes without a request, as well as after 12 hours in all.
+// Chat 10, E106: a staff session ends after 30 minutes without a request, as well as after 12 hours in all.
 test('the idle limit is 30 minutes', () => assert.equal(STAFF_IDLE_MS, 30 * MIN));
 
 test('a staff session that sits idle for 30 minutes is gone, and a busy one is kept', async () => {

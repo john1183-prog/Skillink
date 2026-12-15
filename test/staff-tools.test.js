@@ -19,7 +19,7 @@ const employer = (s, id = 'emp1', ownerEmail = 'boss@gmail.com') => {
 };
 const jobBody = (s, over = {}) => ({ title: 'Junior data analyst', company: 'Acme Ltd', applyUrl: 'https://acme.example/jobs/1', requiredSkillIds: [SKILL], expiresAt: s.clock.t + 30 * DAY, ...over });
 
-// Staff sessions end after 30 idle minutes (E107) and these tests move the clock, so a staff member signs in again.
+// Staff sessions end after 30 idle minutes (E106) and these tests move the clock, so a staff member signs in again.
 const signInAgain = (s, c) => { c.rev = s.user('rev1', 'reviewer'); c.rev2 = s.user('rev2', 'reviewer'); c.adm = s.user('adm1', 'admin'); };
 async function world() {
   const s = await ready();
@@ -189,7 +189,7 @@ test('revoking a badge: an administrator, with a reason; the signed list and the
     assert.equal(auditN(s, 'badge.revoked'), 1);
     const page = await fetch(`${s.base}/b/${b.id}`);
     assert.match(await page.text(), /Revoked/);
-    // The owner reads the reason (E113).
+    // The owner reads the reason (E112).
     const mine = (await s.call('GET', `/api/v1/badges/${b.id}`, { cookie: c.cat })).json;
     assert.match(JSON.stringify(mine), /Answers were shared in a group chat\./);
     assert.ok(!JSON.stringify((await s.call('GET', '/api/v1/passport', { cookie: c.cat })).json).includes('Answers were shared'), 'the passport list stays short; the reason is one tap away');

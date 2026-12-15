@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// E116 (chat 10): the staff screens have a limit of their own. A student never downloads them (they are left out of the shell and
+// E115 (chat 10): the staff screens have a limit of their own. A student never downloads them (they are left out of the shell and
 // only a staff session imports them), so "all screens" and "total" count what a student, a recruiter or a visitor can be given, and
 // the staff files are counted against jsStaff. A test fails if a student-reachable file ever imports a staff file.
 export const BUDGET = { jsFirst: 60 * 1024, jsAll: 90 * 1024, jsStaff: 30 * 1024, css: 20 * 1024, total: 150 * 1024 };

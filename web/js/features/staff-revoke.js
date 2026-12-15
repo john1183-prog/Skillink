@@ -3,7 +3,7 @@ import { band } from '../ui/band.js';
 import { staffNav } from '../ui/staff-nav.js';
 import { say, staffApi } from '../ui/staff-kit.js';
 
-// Withdrawing a badge. Paste the badge's link or id, write the reason, and confirm. The owner reads the reason on their badge (E113).
+// Withdrawing a badge. Paste the badge's link or id, write the reason, and confirm. The owner reads the reason on their badge (E112).
 export default async function staffRevoke({ navigate }) {
   const idBox = h('input', { maxlength: 200, autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'rv-help' });
   const why = h('textarea', { rows: 3, maxlength: 1000 });

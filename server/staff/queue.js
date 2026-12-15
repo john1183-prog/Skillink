@@ -8,7 +8,7 @@ import { decideContest, decideHold } from '../exam/engine.js';
 
 export const DAY = 86_400_000;
 // Staff aim to decide a hold or a contest within 14 days of its opening, the same length as the candidate's window to
-// contest (E55, E108). It is shown, never enforced: a late item is marked late, nothing happens to the result.
+// contest (E55, E107). It is shown, never enforced: a late item is marked late, nothing happens to the result.
 export const DECIDE_WITHIN_MS = 14 * DAY;
 export const KINDS = ['report', 'hold', 'contest'];
 export const REPORT_DECISIONS = { question: ['retire', 'keep'], result: ['resolved', 'no_action'], listing: ['expire', 'no_action'], recruiter: ['suspend', 'no_action'] };
