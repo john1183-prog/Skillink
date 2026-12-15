@@ -1,0 +1,45 @@
+import { h } from '../core/dom.js';
+import { api } from '../core/api.js';
+import { band } from '../ui/band.js';
+import { staffNav } from '../ui/staff-nav.js';
+import { toast } from '../ui/toast.js';
+import { err, say, staffApi } from '../ui/staff-kit.js';
+
+const day = (t) => new Date(t).toISOString().slice(0, 10);
+
+// Opportunities, entered by hand: title, company, where to apply (https only), the skills it asks for, and the last day it shows.
+export default async function staffJobs({ navigate }) {
+  const f = (label, props) => { const input = h(props.tag || 'input', { ...props, tag: null }); return [h('label', { class: 'field' }, label, input), input]; };
+  const [t1, title] = f('Title', { maxlength: 120, required: true });
+  const [t2, company] = f('Company', { maxlength: 80, required: true });
+  const [t3, url] = f('Where to apply (starts with https://)', { type: 'url', maxlength: 500, required: true });
+  const [t4, ends] = f('Last day it shows (up to 180 days from today)', { type: 'date', required: true });
+  const skills = h('fieldset', { class: 'skills' }, h('legend', null, 'Skills it asks for (1 to 10)'), h('p', { class: 'muted' }, 'Loading skills…'));
+  const msg = h('p', { role: 'status' });
+  const save = h('button', { class: 'btn main', type: 'button' }, 'Add the listing');
+  const list = h('div', null);
+  const form = h('div', { class: 'staff-item' }, h('h2', null, 'Add a listing'), t1, t2, t3, t4, skills, h('div', { class: 'actions' }, save), msg);
+  const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Jobs'), staffNav('/staff/jobs'), form, h('h2', null, 'Listings'), list);
+
+  api('/api/v1/content/catalog').then((r) => skills.replaceChildren(h('legend', null, 'Skills it asks for (1 to 10)'), ...(r.ok ? r.data.skills.map((s) => h('label', { class: 'pick' }, h('input', { type: 'checkbox', value: s.id }), ' ', s.name)) : [err('Could not load the skills.')])));
+  save.addEventListener('click', async () => {
+    const ids = [...skills.querySelectorAll('input:checked')].map((i) => i.value);
+    save.disabled = true; msg.className = 'muted'; msg.textContent = 'Saving…';
+    const r = await staffApi(navigate, '/api/v1/staff/jobs', { method: 'POST', body: { title: title.value, company: company.value, applyUrl: url.value, requiredSkillIds: ids, expiresAt: ends.value } });
+    save.disabled = false;
+    msg.className = r.ok ? 'good-line' : 'err';
+    msg.textContent = r.ok ? 'Added.' : say(r);
+    if (r.ok) { [title, company, url, ends].forEach((i) => { i.value = ''; }); skills.querySelectorAll('input').forEach((i) => { i.checked = false; }); load(); }
+  });
+  async function load() {
+    const r = await staffApi(navigate, '/api/v1/staff/jobs');
+    if (!r.ok) return list.replaceChildren(err(r.status === 403 ? 'Only an administrator can enter jobs.' : say(r)));
+    list.replaceChildren(...(r.data.items.length ? r.data.items.map((j) => {
+      const end = h('button', { class: 'btn ghost', type: 'button' }, 'End it now');
+      end.addEventListener('click', async () => { end.disabled = true; const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { end.disabled = false; toast(say(x)); } });
+      return h('article', { class: 'staff-item' }, h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), j.live ? h('div', { class: 'actions' }, end) : null);
+    }) : [h('p', { class: 'muted' }, 'No listings yet.')]));
+  }
+  load();
+  return { el: h('div', null, band({ slim: true }), sheet), title: 'Jobs', chrome: false };
+}

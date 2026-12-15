@@ -55,3 +55,45 @@ test('the real app holds both JavaScript limits', async () => {
   const r = await measure(new URL('../web', import.meta.url).pathname);
   assert.deepEqual(verdict(r), []);
 });
+
+// ---- E116: the staff screens have their own limit and never reach a student's phone ----------------------------------------
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { shellFiles } from '../scripts/shell-list.js';
+
+test('staff files are counted against their own limit, and not in all screens or the total', async () => {
+  const d = tree({ 'js/features/staff-queue.js': 'export default ' + JSON.stringify('x'.repeat(3000)) + ';' });
+  mkdirSync(join(d, 'js/ui'), { recursive: true });
+  writeFileSync(join(d, 'js/ui/staff-nav.js'), 'export default ' + JSON.stringify('y'.repeat(2000)) + ';');
+  const r = await measure(d);
+  assert.ok(r.jsStaff > 0 && r.jsStaff < 400, 'compressed, a few hundred bytes at most');
+  const plain = await measure(tree());
+  assert.equal(r.js, plain.js, 'all screens did not grow');
+  assert.equal(r.total, plain.total, 'the total did not grow');
+});
+
+test('the staff limit is its own: over it fails the build with its own name, and the others are untouched', () => {
+  const ok = { first: { bytes: 1 }, js: 1, jsStaff: BUDGET.jsStaff, css: 1, total: 1, strays: [] };
+  assert.deepEqual(verdict(ok), []);
+  assert.deepEqual(verdict({ ...ok, jsStaff: BUDGET.jsStaff + 1 }), ['js staff screens']);
+  assert.equal(BUDGET.jsStaff, 30 * 1024);
+});
+
+test('the service worker keeps no staff screen on a phone', () => {
+  const files = ['/index.html', '/js/features/home.js', '/js/features/staff-queue.js', '/js/ui/staff-nav.js', '/js/features/staffing.js', '/js/core/staff.js'];
+  assert.deepEqual(shellFiles(files), ['/index.html', '/js/features/home.js', '/js/features/staffing.js', '/js/core/staff.js']);
+});
+
+test('no file a student can be given imports a staff screen, except main.js through import()', () => {
+  const root = new URL('../web/js/', import.meta.url).pathname;
+  const all = [];
+  const walk = (dir) => { for (const n of readdirSync(dir)) { const p = join(dir, n); if (statSync(p).isDirectory()) walk(p); else if (n.endsWith('.js')) all.push(p); } };
+  walk(root);
+  const isStaff = (p) => /\/(features|ui)\/staff-[^/]+\.js$/.test(p);
+  const offenders = [];
+  for (const f of all.filter((p) => !isStaff(p))) {
+    const text = readFileSync(f, 'utf8');
+    if (/(?:from|import)\s*\(?\s*['"][^'"]*staff-[^'"]+['"]/.test(text) && !f.endsWith('/main.js')) offenders.push(f.slice(root.length));
+    if (/^\s*(?:import|export)\s[^;]*['"][^'"]*staff-[^'"]+['"]/m.test(text)) offenders.push(f.slice(root.length) + ' (static)');
+  }
+  assert.deepEqual(offenders, []);
+});
