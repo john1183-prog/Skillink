@@ -148,7 +148,8 @@ try:
         pg.locator('input[autocomplete="one-time-code"]').fill(last_code('desk@example.com'))
         pg.wait_for_function('() => location.pathname === "/staff/home"', timeout=8000)
         pg.wait_for_selector('h1')
-        check('staff land on the staff desk', pg.locator('h1').inner_text() == 'Staff desk')
+        pg.wait_for_function('() => document.querySelector("h1") && document.querySelector("h1").textContent === "Staff desk"', timeout=8000)  # the door's own heading is still on screen for a moment after the address changes
+        check('staff land on the staff desk', pg.locator('h1').inner_text() == 'Staff desk', pg.locator('h1').inner_text())
         check('the staff desk has no tab bar', not pg.locator('#tabbar').is_visible())
         check('staff identity is not written to the device', idb_user(pg) in ('none', 'nostore', 'nodb'), idb_user(pg))
         pg.screenshot(path=f'{OUT}/staff-home.png')
