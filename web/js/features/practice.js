@@ -1,10 +1,13 @@
 import { h } from '../core/dom.js';
+import { api } from '../core/api.js';
+import { store } from '../core/state.js';
 import { skillById } from '../core/student.js';
 import { loadCatalog, loadPack } from '../core/catalog.js';
 import { addAnswer, addMinutes, clearSession, getLog, getSession, saveSession } from '../core/progress.js';
 import { queue } from '../core/sync.js';
 import { isCorrect, pickSession, prepare } from '../shared/practice.js';
 import { loading, offlineBox, errorBox, stateBox } from '../ui/kit.js';
+import { toast } from '../ui/toast.js';
 
 const SIZE = 5;
 const TASTER = 3;
@@ -87,10 +90,21 @@ function run({ skillId, navigate, taster }) {
           await addMinutes(at, at - shownAt);
           if (session.results.length < total) await saveSession(id, session);
         }
+        const reportButton = !taster && store.get().user && store.get().user.role === 'candidate'
+          ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+            reportButton.disabled = true;
+            const r = await api('/api/v1/reports', { method: 'POST', body: { kind: 'question', targetId: q.id } });
+            if (r.ok) reportButton.replaceWith(h('p', { class: 'muted' }, 'Thanks. A person will read your report.'));
+            else {
+              reportButton.disabled = false;
+              toast(r.status === 0 ? "You're offline. Try again when you're connected." : (r.data?.error?.message || 'Could not send your report. Try again.'));
+            }
+          } }, 'Report this question')
+          : null;
         feedback.replaceChildren(h('div', { class: 'verdict ' + (ok ? 'ok' : 'no') },
           h('b', null, ok ? 'Correct' : 'Not quite'), h('p', null, q.why || 'No explanation has been written for this one.'),
           !ok && q.kind === 'order' ? h('ol', null, q.order.map((k) => h('li', null, q.lines[k]))) : null,
-          q.sources[0] ? h('p', { class: 'src' }, 'Source: ' + q.sources[0]) : null), nextBtn);
+          q.sources[0] ? h('p', { class: 'src' }, 'Source: ' + q.sources[0]) : null), nextBtn, reportButton);
         nextBtn.focus({ preventScroll: false });
       };
       const body = q.kind === 'order' ? orderBody(q, submit) : choiceBody(q, submit);
@@ -124,7 +138,7 @@ function choiceBody(q, submit) {
   const box = h('div', { role: 'group', 'aria-label': 'Answers' });
   const buttons = q.options.map((text, k) => h('button', { class: 'choice', onclick: () => {
     // Colour is never the only signal: the right answer and a wrong pick also say so in words.
-    buttons.forEach((b, j) => { b.disabled = true; if (j === q.correct) { b.classList.add('right'); b.append(h('span', { class: 'flag' }, 'Right answer')); } else if (j === k) { b.classList.add('wrong'); b.append(h('span', { class: 'flag' }, 'Your pick')); } });
+    buttons.forEach((b, j) => { b.disabled = true; if (j === q.correct) { b.classList.add('right'); b.append(h('span', { class: 'flag' }, 'Right answer')); } else if (j === k) { b.classList.add('wrong'); b.append(h('span', { class: 'flag' }, 'Your pick')); } }); 
     submit(k);
   } }, h('span', { class: 'mk' }, LETTERS[k]), text));
   box.append(...buttons);
