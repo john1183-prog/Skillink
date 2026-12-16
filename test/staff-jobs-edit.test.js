@@ -11,6 +11,7 @@ test('staff job cards can patch live listing details and expiry', () => {
   assert.match(jobs, /Edit details/);
   assert.match(jobs, /Nothing changed\./);
   assert.match(jobs, /reportValidity\(\)/);
+  assert.match(jobs, /\.\.\.\(j\.live \? \[actions\] : \[\]\)/);
 });
 
 test('job edit controls render user text without HTML parsing', () => {
