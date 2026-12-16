@@ -49,15 +49,18 @@ export default async function staffJobs({ navigate }) {
         const feedback = h('p', { class: 'muted', role: 'alert' });
         const fields = [];
         let payload;
+        let validate = () => true;
         if (type === 'date') {
           const input = h('input', { type: 'date', value: day(j.expiresAt), required: true });
           fields.push(h('label', { class: 'field' }, 'New last day (up to 180 days from today)', input));
+          validate = () => input.reportValidity();
           payload = () => input.value === day(j.expiresAt) ? null : { expiresAt: input.value };
         } else {
           const titleInput = h('input', { type: 'text', value: j.title, maxlength: 120, required: true });
           const companyInput = h('input', { type: 'text', value: j.company, maxlength: 80, required: true });
           const urlInput = h('input', { type: 'url', value: j.applyUrl, maxlength: 500, required: true });
           fields.push(h('label', { class: 'field' }, 'Title', titleInput), h('label', { class: 'field' }, 'Company', companyInput), h('label', { class: 'field' }, 'Where to apply (starts with https://)', urlInput));
+          validate = () => [titleInput, companyInput, urlInput].every((input) => input.reportValidity());
           payload = () => {
             const body = {};
             if (titleInput.value.trim() !== j.title) body.title = titleInput.value;
@@ -68,6 +71,7 @@ export default async function staffJobs({ navigate }) {
         }
         const saveEdit = h('button', { class: 'btn ghost', type: 'button' }, 'Save');
         saveEdit.addEventListener('click', async () => {
+          if (!validate()) return;
           const body = payload();
           if (!body) { feedback.className = 'muted'; feedback.textContent = 'Nothing changed.'; return; }
           setSaving(true); saveEdit.disabled = true; feedback.className = 'muted'; feedback.textContent = 'Saving…';
