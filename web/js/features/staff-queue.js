@@ -15,7 +15,7 @@ export default async function staffQueue({ navigate }) {
   let counts = { report: 0, hold: 0, contest: 0 };
   const list = h('div', null);
   const tabs = h('div', { class: 'staff-tabs', role: 'tablist', 'aria-label': 'Queue type' });
-  const views = h('div', { class: 'staff-tabs', role: 'tablist', 'aria-label': 'Queue state' });
+  const views = h('div', { class: 'staff-queue-state-tabs', role: 'tablist', 'aria-label': 'Queue state' });
   const more = h('div', { class: 'actions' });
   const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Queue'), staffNav('/staff/queue'), tabs, views, list, more);
 
