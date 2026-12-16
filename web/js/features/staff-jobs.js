@@ -35,9 +35,53 @@ export default async function staffJobs({ navigate }) {
     const r = await staffApi(navigate, '/api/v1/staff/jobs');
     if (!r.ok) return list.replaceChildren(err(r.status === 403 ? 'Only an administrator can enter jobs.' : say(r)));
     list.replaceChildren(...(r.data.items.length ? r.data.items.map((j) => {
+      const card = h('article', { class: 'staff-item' });
       const end = h('button', { class: 'btn ghost', type: 'button' }, 'End it now');
-      end.addEventListener('click', async () => { end.disabled = true; const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { end.disabled = false; toast(say(x)); } });
-      return h('article', { class: 'staff-item' }, h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), j.live ? h('div', { class: 'actions' }, end) : null);
+      const lastDay = h('button', { class: 'btn ghost', type: 'button' }, 'Change the last day');
+      const details = h('button', { class: 'btn ghost', type: 'button' }, 'Edit details');
+      const actions = h('div', { class: 'actions' }, lastDay, details, end);
+      const formSlot = h('div', null);
+      let openForm = null;
+      const setSaving = (saving) => { lastDay.disabled = saving; details.disabled = saving; end.disabled = saving; };
+      const showForm = (type) => {
+        if (openForm === type) { openForm = null; formSlot.replaceChildren(); return; }
+        openForm = type;
+        const feedback = h('p', { class: 'muted', role: 'alert' });
+        const fields = [];
+        let payload;
+        if (type === 'date') {
+          const input = h('input', { type: 'date', value: day(j.expiresAt), required: true });
+          fields.push(h('label', { class: 'field' }, 'New last day (up to 180 days from today)', input));
+          payload = () => input.value === day(j.expiresAt) ? null : { expiresAt: input.value };
+        } else {
+          const titleInput = h('input', { type: 'text', value: j.title, maxlength: 120, required: true });
+          const companyInput = h('input', { type: 'text', value: j.company, maxlength: 80, required: true });
+          const urlInput = h('input', { type: 'url', value: j.applyUrl, maxlength: 500, required: true });
+          fields.push(h('label', { class: 'field' }, 'Title', titleInput), h('label', { class: 'field' }, 'Company', companyInput), h('label', { class: 'field' }, 'Where to apply (starts with https://)', urlInput));
+          payload = () => {
+            const body = {};
+            if (titleInput.value.trim() !== j.title) body.title = titleInput.value;
+            if (companyInput.value.trim() !== j.company) body.company = companyInput.value;
+            if (urlInput.value.trim() !== j.applyUrl) body.applyUrl = urlInput.value;
+            return Object.keys(body).length ? body : null;
+          };
+        }
+        const saveEdit = h('button', { class: 'btn ghost', type: 'button' }, 'Save');
+        saveEdit.addEventListener('click', async () => {
+          const body = payload();
+          if (!body) { feedback.className = 'muted'; feedback.textContent = 'Nothing changed.'; return; }
+          setSaving(true); saveEdit.disabled = true; feedback.className = 'muted'; feedback.textContent = 'Saving…';
+          const result = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}`, { method: 'PATCH', body });
+          if (result.ok) { toast('Saved.'); load(); }
+          else { setSaving(false); saveEdit.disabled = false; feedback.className = 'err'; feedback.textContent = say(result); }
+        });
+        formSlot.replaceChildren(...fields, h('div', { class: 'actions' }, saveEdit), feedback);
+      };
+      lastDay.addEventListener('click', () => showForm('date'));
+      details.addEventListener('click', () => showForm('details'));
+      end.addEventListener('click', async () => { setSaving(true); const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { setSaving(false); toast(say(x)); } });
+      card.append(h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), j.live ? actions : null, formSlot);
+      return card;
     }) : [h('p', { class: 'muted' }, 'No listings yet.')]));
   }
   load();
