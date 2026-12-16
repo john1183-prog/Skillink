@@ -6,7 +6,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('the staff queue can request decided items and keeps user text out of markup', () => {
   const queue = read('web/js/features/staff-queue.js');
-  assert.match(queue, /state=${'decided'}/);
+  assert.match(queue, /state=decided/);
   assert.match(queue, /\['open', 'Waiting'\], \['decided', 'Decided'\]/);
   assert.doesNotMatch(queue, /innerHTML|insertAdjacentHTML|outerHTML/);
 });
