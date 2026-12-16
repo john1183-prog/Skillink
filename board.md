@@ -11,7 +11,7 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T3 | Decided items on the staff queue | chatgpt/t3-queue-decided | ready for review | staff screen. 900 bytes allowance. |
 | T4 | Edit and renew a job listing | chatgpt/t4-jobs-edit | ready for review | staff screen. 1,400 bytes allowance. |
 
-The four tasks touch different files and can run in parallel. T3 and T4 both add a little CSS near the `.staff-item` rules in `web/css/app.css`: keep yours to a few lines so Claude can merge both.
+The four tasks touch different files and can run in parallel. T3 adds two shared tab-style selector lines in `web/css/app.css`; T4 leaves CSS unchanged.
 
 ## What Claude checks before merging
 1. The diff matches the brief and nothing else changed.
