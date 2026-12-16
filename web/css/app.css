@@ -326,6 +326,7 @@ body[data-paper="cream"] .sheet { background-image: url(/img/grain.png); backgro
 .verdict.no { background: #f8ecec; border: 1px solid var(--bad); }
 .verdict b { display: block; margin-bottom: 4px; }
 .verdict .src { margin-top: 6px; color: var(--text-3); font-size: 13px; }
+.report-q { margin-top: 14px; }
 .placed { margin-top: 12px; padding: 8px 12px; border: 1.5px dashed var(--ink); border-radius: 14px; min-height: 56px; }
 .placed ol { margin: 0; padding-left: 22px; }
 .meter.wide { width: 100%; height: 6px; margin: 0; }
