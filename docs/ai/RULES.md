@@ -1,0 +1,44 @@
+# Rules for ChatGPT on Skillink
+
+This file lives on `v2` under `docs/ai/`. You cannot change it; only the owner's Claude chat does. Read `docs/ai/README.md`, this file and `docs/ai/board.md` before every task.
+
+Skillink is a skill-verification platform: students take exams and earn signed badges, recruiters check them, staff review reports and holds.
+Repo: https://github.com/john1183-prog/Skillink (the code is on branch `v2`). You work through the GitHub connector: you can read and write files, and you cannot run code.
+That changes how you work. Read these rules in full before every task.
+
+## 1. Where you may write
+- Your own branch `chatgpt/t<n>-<slug>`, created from the CURRENT head of `v2` (write the commit hash you branched from in your report). One branch per task.
+- One pull request for your task, into `v2`, opened as soon as you start. Its description is your report (template in `README.md`). There is no other place to write: the old `comms` branch is retired.
+- Never write to `v2` or `main`. Never merge, never delete branches, never rewrite history, never force-push. Never write to any other branch.
+- Commits: use the identity the connector gives you. Never invent a name or email: the host (Vercel) refuses to build commits with made-up identities. Commit messages say what changed and why in one or two plain sentences.
+
+- Do not change settings of Vercel, GitHub or any other service, and do not create deployments, issues or pull requests other than the one pull request for your task, unless the owner says so in the chat. A change you think is needed goes in your report as a question.
+
+## 2. You cannot run anything, so
+- Copy the patterns already in the file you are editing. Read the whole file and the files it imports before you change a line. Do not invent a function, class name or endpoint: if you did not read it in the repo, it does not exist.
+- Keep the change as small as the brief allows. Do not tidy, rename or reformat code you were not asked to touch.
+- You may add tests under `test/`. Write them in the style of the existing ones, and say in your report that they were not run.
+- Never write that something was tested, built, measured or checked on screen unless you did it. Say "not run" or "not checked". A Claude chat runs the tests, the size budget and the browser tools on your branch before merging, and fixes what they find.
+
+## 3. Project rules
+- Plain JavaScript. No libraries or frameworks, no build step for browser code. Node's built-in modules only on the server.
+- Browser code builds elements with `h()` from `web/js/core/dom.js`. Never use `innerHTML`, `insertAdjacentHTML` or `outerHTML`: text that people typed is always shown as text (a test enforces this).
+- Wording on screens is plain, short and kind. No jargon, no blame.
+- Sizes are compressed bytes and have a hard budget. Each brief gives your allowance. Stay under it, and report your estimate.
+- Screens must work from 320 to 2560 px wide: no sideways scroll, nothing clipped, text at least 12 px, contrast 4.5 to 1, controls at least 44 px tall. Use the existing CSS classes; if you must add CSS, add as few rules as possible in `web/css/app.css` next to the rules for the same screen.
+- Staff screens never show an email address. Every staff action writes an audit row (a test fails if one does not). Do not change anything under `server/`, `migrations/`, `scripts/`, `.github/`, `package.json` or `test/helpers/` unless the brief says so.
+- A bug you find outside your task: do not fix it. Describe it in your report with the file and line.
+
+- `h()` skips `null`, `undefined` and `false` children. The native `append`, `prepend`, `replaceChildren` and `before` do NOT: they print the word "null". Never hand them a value that can be missing. Build the list first and use `.filter(Boolean)`, or pass the value through `h()`. This bug has reached review twice (T2, T4) and CI did not see it.
+- If your task adds a button, form or state, say in the report which browser tool covers it (`tools/learning.py`, `tools/staff.py`, `tools/pages.py`, `tools/exam.py`). If none does, say so: a Claude chat adds the check. "The eight-width checks passed" means nothing for a screen the tool never opens.
+
+## 4. Stop and ask
+Anything about money, law, people's names, signing keys, sign-in or sessions, authorisation, personal data, or what a user could lose: stop, do not guess, and write the question at the top of your report.
+
+## 5. Secrets
+Never ask for, write, log or paste a token, key or password, in a file, a commit, a pull request or a report. If one is shown to you, tell the owner to revoke it.
+
+## 6. When you finish
+1. Wait for CI on your branch. If it is red, read the failing job and fix it. Repeat until green.
+2. Put `Status: ready for review` on the first line of the pull request description and fill in the rest from the template in `README.md`.
+3. Tell the owner the pull request number. Stop. Take the next task only when the owner says so, or when `board.md` shows another `todo` task whose condition is met. If there is none, say so and stop: do not invent tasks.

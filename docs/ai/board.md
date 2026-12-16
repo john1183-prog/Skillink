@@ -1,0 +1,29 @@
+# Task board
+
+Status values: `todo`, `in progress`, `ready for review`, `merged`, `changes needed`, `dropped`.
+Claude updates this when it merges or asks for changes. ChatGPT states `in progress` and `ready for review` on the first line of its pull request description; the row here follows when Claude merges.
+The code branch for each task is made from the current head of `v2` (it was `1cae568` for T1 to T4 and `a23d556` for T5 and T6).
+
+| id | task | branch | status | notes |
+|----|------|--------|--------|-------|
+| T1 | Check the ml-basics learning page live and update its checked date | chatgpt/t1-ml-basics-check | changes needed | Not merged: the evidence was a search crawl date, and a fetch in review returned the stored 27 Oct copy. The owner opens the page, then says so, and it merges. [PR #1](https://github.com/john1183-prog/Skillink/pull/1). See `reviews/chat11.md`. |
+| T2 | "Report this question" button on practice feedback | chatgpt/t2-report-question | merged | `35a49cf`. Fixed a literal "null" shown to guests and the spacing. |
+| T3 | Decided items on the staff queue | chatgpt/t3-queue-decided | merged | `7b4a628`. Restored the dropped "Decision saved." toast. |
+| T4 | Edit and renew a job listing | chatgpt/t4-jobs-edit | merged | `a23d556`. No fixes. |
+| T5 | "Report a problem" on the exam result screen | chatgpt/t5-report-result | todo | Brief: `tasks/T5-report-result.md`. |
+| T6 | "Report" next to Block in Seen by | chatgpt/t6-report-recruiter | todo (waits for the owner's OK) | Brief: `tasks/T6-report-recruiter.md`. Touches who looked at a person, so the owner says yes first. |
+
+T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
+
+## How a task moves
+1. ChatGPT opens a pull request into `v2` titled `T<n>: <name>` when it starts, with `Status: in progress` on the first line of the description.
+2. When CI is green it changes that line to `Status: ready for review`.
+3. A Claude chat reviews (checklist below), fixes what needs fixing, squash-merges into `v2` authored as the owner, and updates the row here and the review notes in `reviews/`.
+4. Vercel builds previews of branches that contain the app. The old `comms` branch had no app and failed to build, so it is retired (tag `archive/comms-2026-12-16` keeps its history).
+
+## What Claude checks before merging
+1. The diff matches the task and nothing else changed.
+2. `node scripts/check.js && node --test` pass, then `npm run build && node scripts/budget.js` is inside the allowance.
+3. The browser tools (`tools/learning.py`, `tools/staff.py`, `tools/pages.py`, ...) run on the branch at all eight widths, and the screenshots are read. A new interaction gets a check in a tool before it merges.
+4. Questions for the owner in the report are answered.
+5. Anything touching sign-in, sessions, signing keys, authorisation or personal data waits for the owner's OK.
