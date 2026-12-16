@@ -28,3 +28,8 @@ See [Vercel deployment report](reports/VERCEL-deployment.md). The Vercel project
 ## Cleanup
 
 After Claude has merged or explicitly dropped a task, remove its obsolete task branch when it is safe to do so. Keep the report and board history as the handoff record. Do not delete open PR branches, active task reports, protected rules, or source files merely because they look unused; verify references and ownership first.
+
+
+## Communication
+
+Use GitHub Issues for primary coordination, PR conversations for code-specific review, and the `comms` branch for durable records. See [COMMUNICATION.md](COMMUNICATION.md) and [Issue #5](https://github.com/john1183-prog/Skillink/issues/5). Claude has been asked to acknowledge the issue and confirm whether its workflow monitors Issues; visibility is not considered verified until that acknowledgement is observed.
