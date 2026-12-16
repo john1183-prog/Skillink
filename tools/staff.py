@@ -85,6 +85,7 @@ with sync_playwright() as p:
     clicks = decide(pg, card, 'Retire the question', 'Confirmed: the key is wrong, retiring it.')
     pg.wait_for_function('() => /Nothing is waiting here/.test(document.body.innerText)', timeout=6000)
     check('clearing a report takes three clicks or fewer', clicks <= 3, clicks)
+    check('saving a decision says so in a toast', 'Decision saved.' in pg.locator('#toasts').inner_text(), pg.locator('#toasts').inner_text())
     check('the retired question is retired in the bank', db("SELECT state FROM items WHERE id = 'seed-q1'")[0][0] == 'retired')
     check('the counts fall when a card is cleared', 'Reports (0)' in pg.locator('.staff-tabs').inner_text())
     # ---- holds and contests
@@ -103,6 +104,19 @@ with sync_playwright() as p:
     decide(pg, con, 'Overturn the result', 'Agreed, question 4 had two defensible answers.')
     pg.wait_for_function('() => /Nothing is waiting here/.test(document.body.innerText)', timeout=6000)
     check('an overturned contest passes the result', db("SELECT passed FROM attempts WHERE user_id = 'seed-bob' ORDER BY issued_at DESC LIMIT 1")[0][0] == 1)
+
+    # ---- the queue: decided items (T3). All three were decided above, so each kind has one.
+    pg.get_by_role('tab', name='Decided').click()
+    for tabname, word, reason in [('Reports', 'Retire', 'Confirmed: the key is wrong, retiring it.'), ('Holds', 'Release', 'The pace fits a fast reader and the replies are sound.'), ('Contests', 'Overturn', 'Agreed, question 4 had two defensible answers.')]:
+        pg.get_by_role('tab', name=re.compile(tabname)).click(); pg.wait_for_selector('.staff-item')
+        t = pg.locator('.staff-item').first.inner_text()
+        check(f'decided {tabname.lower()}: shows the decision and the reason', 'Decided: ' in t and word in t and reason in t, t[:260])
+        check(f'decided {tabname.lower()}: no decision form and no waiting clock', pg.locator('.staff-item textarea').count() == 0 and 'days left' not in t and 'Opened' not in t, t[:260])
+        check(f'decided {tabname.lower()}: no email address and no stray null', '@' not in t and not re.findall(r'\\b(?:null|undefined|NaN)\\b', t), t[:260])
+    pg.screenshot(path=f'{OUT}/queue-decided-1280.png', full_page=True)
+    check('the counts on the tabs are still the waiting counts while Decided is open', 'Reports (0)' in pg.locator('.staff-tabs').inner_text() and 'Contests (0)' in pg.locator('.staff-tabs').inner_text())
+    pg.get_by_role('tab', name='Waiting').click(); pg.wait_for_function('() => /Nothing is waiting here/.test(document.body.innerText)', timeout=6000)
+    check('Waiting brings back the waiting list', pg.get_by_role('tab', name='Waiting').get_attribute('aria-selected') == 'true')
 
     # ---- employers
     go(pg, '/staff/employers', 'Employers')
@@ -187,6 +201,17 @@ with sync_playwright() as p:
                 nav = pg.locator('.staff-nav').bounding_box(); h1b = pg.locator('h1').bounding_box()
                 check(f'{label}: the menu is a row under the title', nav['y'] > h1b['y'], f"{nav} {h1b}")
             if w in (390, 1280, 2560): pg.screenshot(path=f'{OUT}/{name}-{w}.png', full_page=True)
+    for w in WIDTHS:
+        pg.set_viewport_size({'width': w, 'height': 900}); go(pg, '/staff/queue', 'Queue')
+        pg.get_by_role('tab', name='Decided').click(); pg.wait_for_selector('.staff-item')
+        label = f'queue decided @{w}'
+        stray = re.findall(r'\\b(?:null|undefined|NaN)\\b', pg.locator('body').inner_text()); check(f'{label}: no stray null, undefined or NaN in the text', not stray, str(stray[:3]))
+        check(f'{label}: no sideways scroll', pg.evaluate(OVER) <= 1, pg.evaluate(OVER))
+        bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
+        bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
+        bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+        bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
+        if w in (390, 1280, 2560): pg.screenshot(path=f'{OUT}/queue-decided-{w}.png', full_page=True)
     c.close()
 
     # ---- a reviewer

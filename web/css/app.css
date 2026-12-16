@@ -185,8 +185,8 @@ a.inline { display: inline; min-height: 0; padding: 0; color: inherit; font-weig
 .staff-item p, .staff-item a { overflow-wrap: anywhere; }
 .staff-item q { quotes: none; font-style: normal; overflow-wrap: anywhere; }
 .staff-item q::before { content: '\201C'; } .staff-item q::after { content: '\201D'; }
-.staff-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.staff-tabs .btn.on { background: var(--ink); color: #fff; }
+.staff-tabs, .staff-queue-state-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.staff-tabs .btn.on, .staff-queue-state-tabs .btn.on { background: var(--ink); color: #fff; }
 .picks { display: grid; gap: 6px; margin-top: 8px; }
 .pick { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border: 1px solid var(--paper-line); border-radius: 10px; font-size: 15px; }
 .pick input { width: 20px; height: 20px; flex: none; }
