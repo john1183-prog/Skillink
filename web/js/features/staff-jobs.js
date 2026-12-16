@@ -84,7 +84,7 @@ export default async function staffJobs({ navigate }) {
       lastDay.addEventListener('click', () => showForm('date'));
       details.addEventListener('click', () => showForm('details'));
       end.addEventListener('click', async () => { setSaving(true); const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { setSaving(false); toast(say(x)); } });
-      card.append(h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), j.live ? actions : null, formSlot);
+      card.append(h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), ...(j.live ? [actions] : []), formSlot);
       return card;
     }) : [h('p', { class: 'muted' }, 'No listings yet.')]));
   }
