@@ -8,6 +8,7 @@ test('the staff queue can request decided items and keeps user text out of marku
   const queue = read('web/js/features/staff-queue.js');
   assert.match(queue, /state=decided/);
   assert.match(queue, /\['open', 'Waiting'\], \['decided', 'Decided'\]/);
+  assert.match(queue, /class: 'staff-queue-state-tabs'/);
   assert.doesNotMatch(queue, /innerHTML|insertAdjacentHTML|outerHTML/);
 });
 
