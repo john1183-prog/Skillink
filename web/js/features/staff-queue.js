@@ -57,7 +57,8 @@ export default async function staffQueue({ navigate }) {
   async function load(next) {
     paint();
     if (!next) { cursor = null; list.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading…')); }
-    const r = await staffApi(navigate, `/api/v1/staff/queue?kind=${kind}&state=${state}${next ? `&cursor=${encodeURIComponent(next)}` : ''}`);
+    const stateQuery = state === 'decided' ? 'state=decided' : 'state=open';
+    const r = await staffApi(navigate, `/api/v1/staff/queue?kind=${kind}&${stateQuery}${next ? `&cursor=${encodeURIComponent(next)}` : ''}`);
     if (!r.ok) return list.replaceChildren(err(say(r)));
     counts = r.data.counts; paint();
     if (!next) list.replaceChildren();
