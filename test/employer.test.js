@@ -165,3 +165,17 @@ test('every recruiter write is audited without names, emails or values, and atte
     assert.equal((await get(s, 'rec1')).status, 200, 'reading is never limited');
   } finally { s.close(); }
 });
+
+test('Download my data holds a recruiter\u2019s own employer record and the audit rows about it, and nothing of another employer', async () => {
+  const s = await boot();
+  try {
+    await post(s, 'rec1', JOIN);
+    await post(s, 'rec2', { ...JOIN, name: 'Beta Ltd', website: 'https://beta.example' });
+    await patch(s, 'rec1', { hiringFor: 'accounts clerks' });
+    const r = await s.call('GET', '/api/v1/me/export', { cookie: s.user('rec1', 'recruiter') });
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.json.employer.name, r.json.employer.state, r.json.employer.hiringFor], ['Acme Ltd', 'pending', 'accounts clerks']);
+    assert.ok(r.text.includes('employer.created') && r.text.includes('employer.updated'), 'the log rows about their employer are included');
+    assert.ok(!r.text.includes('Beta Ltd') && !r.text.includes('rec2'), 'nothing of another employer or recruiter');
+  } finally { s.close(); }
+});

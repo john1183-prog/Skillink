@@ -132,6 +132,7 @@ try:
         check('the passport lists both badges, how they were verified, and counts them', page.locator('.big-row').count() == 2 and page.locator('text=Online quiz, not supervised').count() == 2 and page.locator('text=2 verified skills').count() == 1, page.locator('.sheet').inner_text()[:200])
         page.goto(BASE + f'/badges/{bid1}'); page.wait_for_selector('.fact')
         check('a current badge: Verified, how it was verified, the bank version, Share', page.locator('.state.verified').count() == 1 and page.locator('text=Question bank version 1').count() == 1 and page.get_by_role('link', name='Share').count() == 1)
+        stray = re.findall(r'\b(?:null|undefined|NaN)\b', page.locator('body').inner_text()); check('a badge without a revoke reason shows no stray null, undefined or NaN', not stray, str(stray))
         db('UPDATE badges SET expires_at = ? WHERE id = ?', int(time.time() * 1000) + 20 * 86_400_000, bid1)
         page.reload(); page.wait_for_selector('.fact')
         check('an expiring badge says so and offers the exam again', page.locator('.state.expiring').count() == 1 and page.get_by_role('link', name='Take the exam again').count() == 1)

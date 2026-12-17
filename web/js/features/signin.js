@@ -100,7 +100,7 @@ export default async function signin({ query, navigate, door = 'student' }) {
     const go = (mode) => () => { email = emailEl.value.trim(); stepEmail(mode); };
     root.replaceChildren(
       h('h1', null, door === 'recruiter' ? 'Recruiter sign in' : 'Sign in'),
-      door === 'recruiter' ? h('p', { class: 'muted' }, 'Use your work email. Checking a passport needs no account at all.') : null,
+      ...(door === 'recruiter' ? [h('p', { class: 'muted' }, 'Use your work email. Checking a passport needs no account at all.')] : []),
       form,
       h('div', { class: 'links' },
         h('button', { class: 'link', type: 'button', onclick: go('reset') }, 'Forgot password?'),
@@ -268,7 +268,7 @@ export default async function signin({ query, navigate, door = 'student' }) {
         ? 'You are signed in. Pick a new password for next time.'
         : 'Optional. With a password you can sign in faster, and an emailed code always still works.'),
       form,
-      PASSWORD_REQUIRED_AT_SIGNUP && !reset ? null : h('div', { class: 'actions' }, skip));
+      ...(PASSWORD_REQUIRED_AT_SIGNUP && !reset ? [] : [h('div', { class: 'actions' }, skip)]));
     focusEl = pw.input;
     pw.input.focus();
   }

@@ -39,7 +39,7 @@ export default async function staffQueue({ navigate }) {
     const el = h('article', { class: 'staff-item' });
     if (state === 'decided') {
       const label = LABELS[i.decision] || i.decision;
-      el.append(...facts(i, now, true).filter(Boolean), h('p', { class: 'muted' }, `Decided: ${label} · ${ago(i.decidedAt, now)}.`), i.reason ? h('p', null, 'Reason: ', h('q', null, i.reason)) : null);
+      el.append(...facts(i, now, true).filter(Boolean), h('p', { class: 'muted' }, `Decided: ${label} · ${ago(i.decidedAt, now)}.`), ...(i.reason ? [h('p', null, 'Reason: ', h('q', null, i.reason))] : []));
       return el;
     }
     const form = i.youAreAuthor ? null : decisionForm({

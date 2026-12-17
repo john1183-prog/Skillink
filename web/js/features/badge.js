@@ -30,7 +30,7 @@ export default function badge({ params }) {
       h('p', { class: 'fact' }, h('b', null, 'How it was verified. '), howVerified(b)),
       h('p', { class: 'fact' }, h('b', null, 'Passed on '), dateOf(b.issuedAt), h('b', null, '. Question bank version '), String(b.bankVersion)),
       h('p', null, standing(b)),
-      b.revokeReason ? h('p', { class: 'fact' }, h('b', null, 'The reason given. '), b.revokeReason) : null,
+      ...(b.revokeReason ? [h('p', { class: 'fact' }, h('b', null, 'The reason given. '), b.revokeReason)] : []),
       h('div', { class: 'actions' },
         sharable(b) ? h('a', { class: 'btn sun', href: '/passport/share?badge=' + encodeURIComponent(b.id) }, 'Share') : null,
         renew ? h('a', { class: renew && !sharable(b) ? 'btn sun' : 'btn', href: '/exam/' + encodeURIComponent(b.skillId) }, 'Take the exam again') : null,

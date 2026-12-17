@@ -35,11 +35,15 @@ jobs:
       # The staff screens (chat 10): queue, employers, jobs, audit log and withdraw a badge, with real decisions, at eight widths with the four
       # checks, three clicks or fewer to clear an item, the side menu, a reviewer kept out of the administrator tools, an ended session.
       - run: python3 tools/staff.py
+      # The recruiter home (chat 11): join and every employer state at eight widths, E108, a free-mail address, Download my data.
+      - run: python3 tools/hire.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: staff-screens
-          path: /tmp/staff
+          path: |
+            /tmp/staff
+            /tmp/hire
       # The learning surface (chat 6): every screen at eight widths with the four checks and the no-text-under-12-px check, the Compass
       # in under 90 seconds, practice with the network cut, resume, sign-out wipe, keyboard only, slow 4G with the CPU slowed 4 times.
       - run: python3 tools/learning.py

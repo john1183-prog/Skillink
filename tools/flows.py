@@ -47,6 +47,8 @@ try:
 
         # 1. a student signs in at the student door
         c = ctx(); pg = c.new_page()
+        pg.goto(BASE + '/signin'); pg.wait_for_selector('h1'); pg.wait_for_timeout(300)
+        stray = re.findall(r'\b(?:null|undefined|NaN)\b', pg.locator('body').inner_text()); check('the student sign-in screen shows no stray null, undefined or NaN', not stray, str(stray))
         sign_in(pg, '/signin', 'student@example.com')
         check('student lands on Home', pg.url == BASE + '/', pg.url)
         check('student has the study tabs', tabs(pg) == ['Home', 'Exams', 'Passport'], str(tabs(pg)))
@@ -63,7 +65,8 @@ try:
         pg.screenshot(path=f'{OUT}/hire-signin.png')
         sign_in(pg, '/hire/signin', 'recruiter@example.com')
         check('recruiter lands in /hire', pg.url == BASE + '/hire', pg.url)
-        check('recruiter has two tabs', tabs(pg) == ['Check', 'Account'], str(tabs(pg)))
+        check('recruiter has two tabs', tabs(pg) == ['Home', 'Account'], str(tabs(pg)))
+        pg.wait_for_selector('.sheet h1'); check('a new recruiter is asked who they hire for', pg.locator('.sheet h1').inner_text() == 'Tell us who you hire for', pg.locator('.sheet h1').inner_text())
         pg.screenshot(path=f'{OUT}/hire-home.png')
         pg.goto(BASE + '/careers'); pg.wait_for_timeout(500)
         check('recruiter is sent back to /hire from a study screen', pg.url == BASE + '/hire', pg.url)
