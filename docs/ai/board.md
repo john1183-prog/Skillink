@@ -6,12 +6,12 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 
 | id | task | branch | status | notes |
 |----|------|--------|--------|-------|
-| T1 | Check the ml-basics learning page live and update its checked date | chatgpt/t1-ml-basics-check | changes needed | Not merged: the evidence was a search crawl date, and a fetch in review returned the stored 27 Oct copy. The owner opens the page, then says so, and it merges. [PR #1](https://github.com/john1183-prog/Skillink/pull/1). See `reviews/chat11.md`. |
+| T1 | Check the ml-basics learning page live and update its checked date | chatgpt/t1-ml-basics-check | merged | The owner opened the page on 17 Dec 2026 and it is live, so the checked date is 2026-12-17 (the owner's check, not the search crawl date ChatGPT had used). [PR #1](https://github.com/john1183-prog/Skillink/pull/1). |
 | T2 | "Report this question" button on practice feedback | chatgpt/t2-report-question | merged | `35a49cf`. Fixed a literal "null" shown to guests and the spacing. |
 | T3 | Decided items on the staff queue | chatgpt/t3-queue-decided | merged | `7b4a628`. Restored the dropped "Decision saved." toast. |
 | T4 | Edit and renew a job listing | chatgpt/t4-jobs-edit | merged | `a23d556`. No fixes. |
 | T5 | "Report a problem" on the exam result screen | chatgpt/t5-report-result | todo | Brief: `tasks/T5-report-result.md`. |
-| T6 | "Report" next to Block in Seen by | chatgpt/t6-report-recruiter | todo (waits for the owner's OK) | Brief: `tasks/T6-report-recruiter.md`. Touches who looked at a person, so the owner says yes first. |
+| T6 | "Report" next to Block in Seen by | chatgpt/t6-report-recruiter | todo | Brief: `tasks/T6-report-recruiter.md`. The owner said yes on 17 Dec 2026. Seen by stays empty until recruiters can open candidate profiles (chat 11b), so Claude tests it with seeded data. |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
 
