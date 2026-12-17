@@ -6,13 +6,18 @@ import { keySet } from '../credentials/keys.js';
 import { verifyBadge } from '../lib/jws.js';
 import { logError } from '../lib/log.js';
 import { loadContent } from '../content/load.js';
-import { cleanName } from './html.js';
+import { cleanName, fmtDate } from './html.js';
 
 const WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked', superseded: 'Replaced', unchecked: 'Could not be checked' };
 const COUNTS = new Set(['valid', 'expiring']);
 const PROOF_NOTE = { online_quiz_unsupervised: 'Online quiz, not supervised: nobody watched the person take it.' };
 
 export { WORD, COUNTS, PROOF_NOTE };
+// The sentence under a badge, in plain text. server/pages/public.js says the same in HTML, with the date in a time tag.
+export const detailPlain = (state, expiresAt) => ({
+  valid: `Valid until ${fmtDate(expiresAt)}`, expiring: `Ends ${fmtDate(expiresAt)}`, expired: `Ended ${fmtDate(expiresAt)}`,
+  revoked: 'Skillink has withdrawn this badge. It no longer counts.', superseded: 'The holder has a newer badge for this skill.',
+}[state] ?? 'Skillink could not check this badge just now. Do not rely on it. Try again later.');
 export const skillName = (id) => loadContent().skills.find((s) => s.id === id)?.name ?? id;
 export function verdict(states) {
   const ok = states.filter((x) => COUNTS.has(x)).length, bad = states.filter((x) => x === 'unchecked').length;

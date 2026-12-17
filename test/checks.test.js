@@ -42,6 +42,7 @@ test('a share link, in a link or as the bare id, shows the passport as the publi
       assert.deepEqual([p.via, p.name, p.verdict], ['link', 'Ada Obi', '1 skill verified']);
       assert.deepEqual([p.badges[0].skillId, p.badges[0].state, p.badges[0].word, p.badges[0].expiresAt], [SKILL, 'valid', 'Verified', badge.expires_at]);
       assert.match(p.badges[0].how, /\u00b7/);
+      assert.match(p.badges[0].detail, /^Valid until \d{1,2} \w{3} \d{4}$/, 'the same sentence the public page prints');
       assert.ok(p.notes.some((n) => /not supervised/.test(n)), 'the honest limit is passed on');
     }
     assert.equal(rows(s, 'SELECT * FROM link_opens').length, 4, 'every check counts as an opening, never by whom');
@@ -65,6 +66,7 @@ test('a badge link, badge id or signed code shows that one badge, and hides the 
     const gone = (await check(s, 'rec1', badge.id)).json.passport;
     assert.deepEqual([gone.name, gone.verdict, gone.badges[0].state], [null, 'Python basics: Revoked', 'revoked']);
     assert.equal(gone.badges[0].word, 'Revoked');
+    assert.equal(gone.badges[0].detail, 'Skillink has withdrawn this badge. It no longer counts.');
   } finally { s.close(); }
 });
 

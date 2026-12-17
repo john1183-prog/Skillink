@@ -3,7 +3,7 @@
 import { HttpError } from './lib/http.js';
 import { openShare } from './credentials/shares.js';
 import { identityLabel, proofLabel } from '../web/js/shared/badges.js';
-import { COUNTS, PROOF_NOTE, WORD, createStanding, skillName, verdict } from './pages/standing.js';
+import { COUNTS, PROOF_NOTE, WORD, createStanding, detailPlain, skillName, verdict } from './pages/standing.js';
 
 const ID = /^[A-Za-z0-9_-]{22}$/;
 const HOUR = 3_600_000;
@@ -58,7 +58,7 @@ export function createCheck(ctx, user, input, limiter) {
     passport: {
       via: found.via, name: name || null,
       verdict: found.via === 'badge' ? `${skillName(rows[0].b.skill_id)}: ${WORD[rows[0].state]}` : verdict(rows.map((x) => x.state)),
-      badges: rows.map(({ b, state }) => ({ skillId: b.skill_id, skill: skillName(b.skill_id), state, word: WORD[state], how: `${proofLabel(b.proof_level)} \u00b7 ${identityLabel(b.identity_level)}`, expiresAt: b.expires_at })),
+      badges: rows.map(({ b, state }) => ({ skillId: b.skill_id, skill: skillName(b.skill_id), state, word: WORD[state], detail: detailPlain(state, b.expires_at), how: `${proofLabel(b.proof_level)} \u00b7 ${identityLabel(b.identity_level)}`, expiresAt: b.expires_at })),
       notes: [...new Set(rows.map((x) => PROOF_NOTE[x.b.proof_level]).filter(Boolean))],
     },
   };

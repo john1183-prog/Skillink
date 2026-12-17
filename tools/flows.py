@@ -65,7 +65,7 @@ try:
         pg.screenshot(path=f'{OUT}/hire-signin.png')
         sign_in(pg, '/hire/signin', 'recruiter@example.com')
         check('recruiter lands in /hire', pg.url == BASE + '/hire', pg.url)
-        check('recruiter has two tabs', tabs(pg) == ['Home', 'Account'], str(tabs(pg)))
+        check('recruiter has two tabs', tabs(pg) == ['Home', 'Check', 'Account'], str(tabs(pg)))
         pg.wait_for_selector('.sheet h1'); check('a new recruiter is asked who they hire for', pg.locator('.sheet h1').inner_text() == 'Tell us who you hire for', pg.locator('.sheet h1').inner_text())
         pg.screenshot(path=f'{OUT}/hire-home.png')
         pg.goto(BASE + '/careers'); pg.wait_for_timeout(500)

@@ -11,7 +11,8 @@ const TABS = [
 
 // Staff have no tab bar yet: their tools get a side menu with the review screens (chat 4). A bar with nothing in it stays hidden.
 const RECRUITER_TABS = [
-  ['/hire', 'Home', svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')],
+  ['/hire', 'Home', svg('<path d="M4 11.5L12 4l8 7.5V20H4z"/><path d="M10 20v-5h4v5"/>')],
+  ['/hire/check', 'Check', svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>')],
   ['/settings', 'Account', svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>')],
 ];
 
@@ -21,7 +22,7 @@ export function mountTabbar(nav) {
   const mark = (path) => {
     for (const a of links) {
       const href = a.getAttribute('href');
-      const on = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+      const on = href === '/' || href === '/hire' ? path === href : path === href || path.startsWith(href + '/');
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
