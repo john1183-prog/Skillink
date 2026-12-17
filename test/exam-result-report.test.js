@@ -15,7 +15,7 @@ test('exam results let a candidate report a problem with the exam', () => {
 });
 
 test('result reports omit an empty note and keep the form usable after errors', () => {
-  assert.match(result, /\.\.\.(note \? \{ note \} : \{\}\)/);
+  assert.ok(result.includes('...(note ? { note } : {})'));
   assert.match(result, /send\.disabled = true/);
   assert.match(result, /send\.disabled = false/);
   assert.match(result, /toast\(r\.status === 0/);
