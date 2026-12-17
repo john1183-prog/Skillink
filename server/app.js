@@ -14,6 +14,7 @@ import { closeExpiredAttempts } from './exam/engine.js';
 import { openSigner, registerKey } from './credentials/keys.js';
 import { issueMissing } from './credentials/badges.js';
 import { pruneShares } from './credentials/shares.js';
+import { pruneChecks } from './checks.js';
 import { createPages } from './pages/public.js';
 
 const TYPES = {
@@ -77,7 +78,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const closingTimer = setInterval(runClosing, 60 * 1000);
   closingTimer.unref();
   // Badges owed (a signing problem never loses a result, so this catches up) and expired share links removed, at start and hourly.
-  const runCredentials = () => { try { issueMissing(ctx); pruneShares(ctx); } catch (err) { logError('credentials', err); } };
+  const runCredentials = () => { try { issueMissing(ctx); pruneShares(ctx); pruneChecks(ctx); } catch (err) { logError('credentials', err); } };
   runCredentials();
   const credentialsTimer = setInterval(runCredentials, 60 * 60 * 1000);
   credentialsTimer.unref();

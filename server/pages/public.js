@@ -1,33 +1,25 @@
 // The public pages (chat 9): /p/:id, /b/:id, /verify, the two information pages and the preview image. Plain GET pages with no
 // script, built from the same signed badges and status list that the API uses. A dead, unknown or malformed link is one page (E7).
 import { readFileSync } from 'node:fs';
-import { badgeStatus } from '../../web/js/shared/states.js';
 import { identityLabel, proofLabel } from '../../web/js/shared/badges.js';
-import { loadContent } from '../content/load.js';
-import { statusList } from '../credentials/badges.js';
-import { keySet } from '../credentials/keys.js';
 import { openShare } from '../credentials/shares.js';
-import { verifyBadge } from '../lib/jws.js';
 import { clientIp } from '../lib/http.js';
 import { logError } from '../lib/log.js';
 import { createLimiter } from '../lib/rate.js';
 import { HOW, LIMITS, PRIVACY, TERMS, legalPagesVisible } from './copy.js';
-import { cleanName, esc, layout, sendPage, shorten, timeTag } from './html.js';
+import { COUNTS, PROOF_NOTE, WORD, createStanding, skillName, verdict } from './standing.js';
+import { esc, layout, sendPage, shorten, timeTag } from './html.js';
 import { qrMatrix, qrSvg } from './qr.js';
 
 const ID = /^[A-Za-z0-9_-]{22}$/;
 const PREVIEW = readFileSync(new URL('./share-preview.png', import.meta.url));
 const ROBOT = /bot|crawl|spider|slurp|preview|whatsapp|facebookexternalhit|facebot|embedly|telegram|discord|linkedin|pinterest|slack/i;
-const WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked', superseded: 'Replaced', unchecked: 'Could not be checked' };
-const COUNTS = new Set(['valid', 'expiring']);
-const PROOF_NOTE = { online_quiz_unsupervised: 'Online quiz, not supervised: nobody watched the person take it.' };
 
 const DEAD = layout({ title: 'Skillink', description: 'A Skillink passport link.', cls: 'pub dead',
   body: '<main class="card"><h1>Link not available</h1><p class="verdict">This link is no longer available. Ask for a new one.</p><p>If someone sent you this link, ask them to share their passport again.</p></main>' });
 const plain = (title, text, cls = 'pub') => layout({ title, description: 'Skillink', cls, body: `<main class="card"><h1>${esc(title)}</h1><p class="verdict">${esc(text)}</p></main>` });
 
 const FORM = '<form class="check" method="get" action="/verify"><label for="code">Badge code</label><input id="code" name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" required><button type="submit">Check</button></form>';
-const skillName = (id) => loadContent().skills.find((s) => s.id === id)?.name ?? id;
 
 function detail(state, b) {
   switch (state) {
@@ -41,41 +33,12 @@ function detail(state, b) {
 }
 const item = (b, state) => `<li class="b s-${state}"><span class="skill">${esc(skillName(b.skill_id))}</span><span class="tag">${WORD[state]}</span>`
   + `<span class="how">${esc(proofLabel(b.proof_level))} · ${esc(identityLabel(b.identity_level))}</span><span class="when">${detail(state, b)}</span></li>`;
-function verdict(states) {
-  const ok = states.filter((x) => COUNTS.has(x)).length, bad = states.filter((x) => x === 'unchecked').length;
-  if (!ok && bad) return 'These badges could not be checked right now';
-  const head = ok ? `${ok} ${ok === 1 ? 'skill' : 'skills'} verified` : 'No current badges';
-  return bad ? `${head}. ${bad} could not be checked` : head;
-}
 
 export function createPages({ ctx, config }) {
   const limiter = createLimiter(ctx.now);
   const routes = [['/p/:id'], ['/b/:id'], ['/verify'], ['/verify/how'], ['/verify/limits'], ['/privacy'], ['/terms'], ['/share-preview.png']].map(([path]) => ({ method: 'GET', path }));
 
-  // One badge, three questions: does the database say it counts, does its signature and the status list agree, and is it this badge's own token.
-  function check(row, t, keys, list) {
-    let state = badgeStatus({ expiresAt: row.expires_at, revokedAt: row.revoked_at, supersededBy: row.superseded_by }, t);
-    let r;
-    try { r = verifyBadge(row.jws, keys, { now: t, statusList: list }); } catch { r = { ok: false, reason: 'error' }; }
-    const signed = r.ok || ['expired', 'revoked', 'status_unavailable', 'not_yet_valid'].includes(r.reason);
-    if (state === 'valid' || state === 'expiring') {
-      const p = r.payload;
-      if (r.ok) {
-        const bound = p.jti === row.id && p.vc?.credentialSubject?.achievement?.id === `skillink:skill:${row.skill_id}` && p.vc?.credentialStatus?.statusListIndex === row.seq;
-        if (!bound) { state = 'unchecked'; logError('page', new Error('a badge token does not belong to its record')); }
-      } else if (r.reason === 'revoked') state = 'revoked';
-      else if (r.reason === 'expired') state = 'expired';
-      else { state = 'unchecked'; if (r.reason !== 'status_unavailable') logError('page', new Error(`a badge failed its check: ${r.reason}`)); }
-    }
-    return { state, signed, listRead: r.reason !== 'status_unavailable' };
-  }
-  function checker() {
-    let keys; try { keys = keySet(ctx); } catch { keys = new Map(); }
-    let list = null; try { list = statusList(ctx).token; } catch { /* no usable list: badges come back as could not be checked */ }
-    const t = ctx.now();
-    return (row) => check(row, t, keys, list);
-  }
-  const nameOf = (userId) => { try { return cleanName(JSON.parse(ctx.db.prepare('SELECT profile FROM users WHERE id = ?').get(userId)?.profile ?? '{}').name); } catch { return ''; } };
+  const { checker, nameOf } = createStanding(ctx);
   const who = (name) => (name ? `<h1 class="who"><bdi>${esc(name)}</bdi></h1>` : '<h1 class="who muted">Name not given</h1>');
 
   function passport(req, res, id, url) {

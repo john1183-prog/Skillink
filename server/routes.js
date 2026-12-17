@@ -20,6 +20,7 @@ import { decideEmployer, listEmployers } from './staff/employers.js';
 import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
+import { createCheck, listChecks } from './checks.js';
 import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
@@ -518,6 +519,11 @@ export function createApi({ ctx, config, mailer, limiter }) {
       res.end(JSON.stringify(exportMe(ctx, user), null, 2));
     },
 
+    async checksCreate({ req, res, session }) {
+      const { user } = needRole({ session }, 'recruiter');
+      sendJson(res, 200, createCheck(ctx, user, await readJson(req, 4096), limiter));
+    },
+    checksList: ({ res, session, url }) => sendJson(res, 200, listChecks(ctx, needRole({ session }, 'recruiter').user, Object.fromEntries(url.searchParams))),
     // ---- The recruiter's own employer record (chat 11). No id in the path: a recruiter reaches only their own. ----
     employerGet: ({ res, session }) => sendJson(res, 200, getEmployer(ctx, needRole({ session }, 'recruiter').user)),
     async employerCreate({ req, res, session }) {
@@ -585,6 +591,8 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/shares', handlers.shareCreate],
     ['GET', '/api/v1/shares', handlers.shareList],
     ['DELETE', '/api/v1/shares/:id', handlers.shareRevoke],
+    ['POST', '/api/v1/employer/checks', handlers.checksCreate],
+    ['GET', '/api/v1/employer/checks', handlers.checksList],
     ['GET', '/api/v1/employer', handlers.employerGet],
     ['POST', '/api/v1/employer', handlers.employerCreate],
     ['PATCH', '/api/v1/employer', handlers.employerPatch],

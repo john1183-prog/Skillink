@@ -28,7 +28,7 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Invitations | `invites` | candidates | the invite and its status | the owner; the sending employer sees only that it was sent | 12 months | removed |
 | Employer details, CAC number, decision reason | `employers` | recruiters | check who is hiring | the owner, admins | while the account exists | removed |
 | Shortlist | `shortlist_entries` | recruiters | the recruiter\u2019s list | the owner | while the account exists | removed (also when a candidate is deleted) |
-| Recent checks | recruiter records of checked links | recruiters | the "recent checks" list | the owner | 12 months | removed |
+| Recent checks | `recruiter_checks` (points at the person by id; failed checks are not kept) | recruiters | the "recent checks" list | the owner | 12 months | removed |
 | Reports | `reports` | the reporter | handle problems | staff | 24 months after the decision | kept, with the reporter removed |
 | Audit log | `audit_log` | staff and subjects, by id only | accountability | admins | 24 months, then deletable | kept: it holds ids, codes and reasons, never names or emails, and `actor_id` has no key back to a person once the account is gone |
 | Event counts | `event_counts` | no one | product counts | admins | 24 months | not personal data |

@@ -382,6 +382,16 @@ CREATE TABLE badge_log (
 )
 ```
 
+```sql
+CREATE TABLE recruiter_checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recruiter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  candidate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  badge_count INTEGER NOT NULL,        -- how many of the badges shown counted at that moment
+  at INTEGER NOT NULL
+)
+```
+
 ## Indexes
 
 ```sql
@@ -414,6 +424,7 @@ CREATE UNIQUE INDEX contests_once ON contests(attempt_id)
 CREATE INDEX holds_attempt ON holds(attempt_id)
 CREATE UNIQUE INDEX badges_one_per_attempt ON badges(attempt_id)
 CREATE INDEX badge_log_position ON badge_log(badge_seq)
+CREATE INDEX recruiter_checks_by_recruiter ON recruiter_checks(recruiter_id, at DESC, id DESC)
 ```
 
 ## Triggers

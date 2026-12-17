@@ -524,18 +524,18 @@ Response: 200 { employer }. From `needs_info` it moves the employer back to `pen
 Errors: `no_employer 404`, `bad_employer 400`, `cac_required 400`, `locked 409`, `closed 409`, `too_many_attempts 429`
 
 ### POST /api/v1/employer/checks
-Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
+Who: recruiter (recruiter, approved). Ownership: self. Built.
 
-Request: `{ input }, a share link or a code`
+Request: `{ input }, a share link, a badge link, a badge id or a signed badge code`
 
-Response: 200 { passport }, as the public page shows it. Logged under recent checks.
+Response: 200 { passport: { via: link or badge, name, verdict, badges: [{ skillId, skill, state, word, how, expiresAt }], notes } }, built from the same checks as the public page, so it can never say more or less. A link counts as opened, never by whom. Logged under recent checks when something was found. No employer approval needed. 60 attempts an hour per person, failed ones included.
 
-Errors: `link_unavailable 404`
+Errors: `link_unavailable 404`, `too_many_checks 429`
 
 ### GET /api/v1/employer/checks
-Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
+Who: recruiter (recruiter, approved). Ownership: self. Built.
 
-Request: none
+Request: `?cursor`
 
 Response: 200 { items: [{ at, candidateName, badgeCount }], next }
 
