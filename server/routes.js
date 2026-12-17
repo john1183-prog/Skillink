@@ -20,6 +20,7 @@ import { decideEmployer, listEmployers } from './staff/employers.js';
 import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
+import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
@@ -240,7 +241,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     },
 
     // A guest is a normal answer, not an error, so the app can check quietly on every start.
-    me: (c) => sendJson(c.res, 200, { user: c.session ? publicUser(c.session.user) : null }),
+    me: (c) => sendJson(c.res, 200, { user: c.session ? publicUser(c.session.user) : null, ...(c.session && c.session.user.role === 'recruiter' ? { employer: employerBrief(ctx.db, c.session.user.id) } : {}) }),
 
     async patchMe(c) {
       const { user } = need(c);
@@ -517,6 +518,17 @@ export function createApi({ ctx, config, mailer, limiter }) {
       res.end(JSON.stringify(exportMe(ctx, user), null, 2));
     },
 
+    // ---- The recruiter's own employer record (chat 11). No id in the path: a recruiter reaches only their own. ----
+    employerGet: ({ res, session }) => sendJson(res, 200, getEmployer(ctx, needRole({ session }, 'recruiter').user)),
+    async employerCreate({ req, res, session }) {
+      const { user } = needRole({ session }, 'recruiter');
+      sendJson(res, 201, createEmployer(ctx, user, await readJson(req, 4096), limiter));
+    },
+    async employerPatch({ req, res, session }) {
+      const { user } = needRole({ session }, 'recruiter');
+      sendJson(res, 200, patchEmployer(ctx, user, await readJson(req, 4096), limiter));
+    },
+
     inbox: ({ res }) => sendJson(res, 200, { emails: mailer.inbox }),
   };
 
@@ -573,6 +585,9 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/shares', handlers.shareCreate],
     ['GET', '/api/v1/shares', handlers.shareList],
     ['DELETE', '/api/v1/shares/:id', handlers.shareRevoke],
+    ['GET', '/api/v1/employer', handlers.employerGet],
+    ['POST', '/api/v1/employer', handlers.employerCreate],
+    ['PATCH', '/api/v1/employer', handlers.employerPatch],
     ['GET', '/api/v1/me/visibility', handlers.visibilityGet],
     ['PUT', '/api/v1/me/visibility', handlers.visibilityPut],
     ['GET', '/api/v1/me/views', handlers.viewsList],

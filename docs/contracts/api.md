@@ -69,7 +69,7 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: none
 
-Response: 200 { user: User | null, employer?: { id, state, reason? } }. A guest is `user: null`, not an error. `employer` appears for recruiters.
+Response: 200 { user: User | null, employer?: { id, state, reason? } }. A guest is `user: null`, not an error. `employer` appears for recruiters: `{ id, state, reason? }`, or `null` before they have joined.
 
 Errors: only the common ones
 
@@ -497,31 +497,31 @@ Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expire
 Errors: only the common ones
 
 ### POST /api/v1/employer
-Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
+Who: recruiter (recruiter, approved). Ownership: self. Built.
 
 Request: `{ name, website, hiringFor, roleTitle, cacNumber? }`
 
-Response: 201 { employer: { id, state: "pending" } }. A CAC number is required when the account email is a free-mail address.
+Response: 201 { employer: { id, state: "pending" } }. A CAC number is required when the account email is a free-mail address. The website must start with https://. At most 20 writes an hour per person.
 
-Errors: `already_joined 409`, `cac_required 400`, `bad_employer 400`
+Errors: `already_joined 409`, `cac_required 400`, `bad_employer 400`, `too_many_attempts 429`
 
 ### GET /api/v1/employer
-Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
+Who: recruiter (recruiter, approved). Ownership: self. Built.
 
 Request: none
 
-Response: 200 { employer: { id, state, reason?, name, website, hiringFor, roleTitle } | null }
+Response: 200 { employer: { id, state, reason?, name, website, hiringFor, roleTitle, cacNumber } | null }. `reason` appears only in needs_info, not_approved and suspended. No id in the path: a recruiter reaches only their own record.
 
 Errors: only the common ones
 
 ### PATCH /api/v1/employer
-Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
+Who: recruiter (recruiter, approved). Ownership: self. Built.
 
 Request: `{ name?, website?, hiringFor?, roleTitle?, cacNumber? }`
 
-Response: 200 { employer }. From `needs_info` it moves the employer back to `pending`.
+Response: 200 { employer }. From `needs_info` it moves the employer back to `pending`, but only if something actually changed (E108). While pending it stays pending. When approved only hiringFor and roleTitle may change (`locked` 409 for the rest, E117). Suspended and not approved are `closed` 409. Same write limit as create.
 
-Errors: `no_employer 404`, `bad_employer 400`
+Errors: `no_employer 404`, `bad_employer 400`, `cac_required 400`, `locked 409`, `closed 409`, `too_many_attempts 429`
 
 ### POST /api/v1/employer/checks
 Who: recruiter (recruiter, approved). Ownership: self. Planned for chat 11.
