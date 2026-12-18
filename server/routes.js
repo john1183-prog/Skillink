@@ -21,6 +21,7 @@ import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
 import { createCheck, listChecks } from './checks.js';
+import { addShortlist, approvedEmployer, getCandidate, listShortlist, removeShortlist, searchCandidates } from './candidates.js';
 import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
@@ -69,6 +70,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     return session;
   };
 
+  const approved = (session) => approvedEmployer(ctx.db, needRole({ session }, 'recruiter').user);
   const handlers = {
     health: ({ res }) => sendJson(res, 200, { ok: true }),
 
@@ -519,6 +521,12 @@ export function createApi({ ctx, config, mailer, limiter }) {
       res.end(JSON.stringify(exportMe(ctx, user), null, 2));
     },
 
+    // ---- An approved recruiter's search, one profile and shortlist (chat 11). Anyone else is told employer_not_approved. ----
+    candidatesSearch: ({ res, session, url }) => sendJson(res, 200, searchCandidates(ctx, approved(session), Object.fromEntries(url.searchParams), limiter)),
+    candidatesGet: ({ res, session, params }) => sendJson(res, 200, getCandidate(ctx, approved(session), params.handle)),
+    shortlistList: ({ res, session }) => sendJson(res, 200, listShortlist(ctx, approved(session))),
+    shortlistAdd: ({ res, session, params }) => sendJson(res, 200, addShortlist(ctx, approved(session), params.handle)),
+    shortlistRemove: ({ res, session, params }) => sendJson(res, 200, removeShortlist(ctx, approved(session), params.handle)),
     async checksCreate({ req, res, session }) {
       const { user } = needRole({ session }, 'recruiter');
       sendJson(res, 200, createCheck(ctx, user, await readJson(req, 4096), limiter));
@@ -591,6 +599,11 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/shares', handlers.shareCreate],
     ['GET', '/api/v1/shares', handlers.shareList],
     ['DELETE', '/api/v1/shares/:id', handlers.shareRevoke],
+    ['GET', '/api/v1/candidates', handlers.candidatesSearch],
+    ['GET', '/api/v1/candidates/:handle', handlers.candidatesGet],
+    ['GET', '/api/v1/shortlist', handlers.shortlistList],
+    ['PUT', '/api/v1/shortlist/:handle', handlers.shortlistAdd],
+    ['DELETE', '/api/v1/shortlist/:handle', handlers.shortlistRemove],
     ['POST', '/api/v1/employer/checks', handlers.checksCreate],
     ['GET', '/api/v1/employer/checks', handlers.checksList],
     ['GET', '/api/v1/employer', handlers.employerGet],
