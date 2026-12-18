@@ -1,7 +1,15 @@
 name: CI
+# Minutes are limited (Dec 2026: the jobs stopped starting at all). One run per change: pushes to v2 and main, pull requests for every other
+# branch (ChatGPT opens one at the start of each task), older runs of the same branch cancelled, and ChatGPT's notes folder skipped.
 on:
   push:
+    branches: [v2, main]
+    paths-ignore: ['docs/ai/**']
   pull_request:
+    paths-ignore: ['docs/ai/**']
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
