@@ -40,5 +40,6 @@ Never ask for, write, log or paste a token, key or password, in a file, a commit
 
 ## 6. When you finish
 1. Wait for CI on your branch. If it is red, read the failing job and fix it. Repeat until green.
+   If the CI jobs never start (every job ends within seconds with no steps and no runner), that is a limit on the owner's GitHub account, not your code: do not wait and do not retry. Say it in the report ("CI did not run") and carry on to step 2; a Claude chat runs everything it can here. Pushes to `v2` and pull requests are what start CI; `docs/ai/**` alone never does.
 2. Put `Status: ready for review` on the first line of the pull request description and fill in the rest from the template in `README.md`.
 3. Tell the owner the pull request number. Stop. Take the next task only when the owner says so, or when `board.md` shows another `todo` task whose condition is met. If there is none, say so and stop: do not invent tasks.
