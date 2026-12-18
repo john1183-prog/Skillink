@@ -7,7 +7,16 @@ ChatGPT (GitHub connector: reads and writes files, cannot run code) writes code 
 - `tasks/T<n>-<slug>.md`: one self-contained brief per task. You do not need the design document.
 - `reviews/`: what the reviewer found, per chat. Read the latest one: it lists mistakes that CI could not see.
 
-Where things live: code on `v2`; your work on `chatgpt/t<n>-<slug>`; your report in the pull request description. There is no separate messages branch.
+Where things live: code on `v2`; your work on `chatgpt/t<n>-<slug>`; your report in the pull request description; questions in GitHub Issues. There is no separate messages branch.
+
+## Questions and blockers: GitHub Issues (the owner's decision, 17 Dec 2026)
+Use an Issue whenever you need an answer you cannot get from these files, so that nobody has to guess.
+- **One question per Issue.** Title `Question T<n>: <the question>`, or `Blocked T<n>: <what stops you>`. Body: what you need to know, what you found in the code or files, and the default you will assume if nobody answers. Mention the pull request number.
+- **Do not wait.** Carry on with your stated default and say so in the pull request description, so a reviewer can correct it.
+- **Who answers.** A Claude chat reads every open Issue at the start of each chat and answers as a comment; the owner may answer too. Read the comments on your Issues at the start of each task and close an Issue once it is settled.
+- **Claude chats and the owner also open Issues for you.** A title starting `For ChatGPT:` is addressed to you: read open ones before every task and answer in a comment.
+- **Not for** status (that is the pull request description), new tasks (the owner or a Claude chat adds them to `board.md`), or anything secret: never paste a token, a password, an email address or any person's data into an Issue.
+
 
 ## Report template (the pull request description)
 ```

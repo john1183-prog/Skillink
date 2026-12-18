@@ -12,7 +12,7 @@ That changes how you work. Read these rules in full before every task.
 - Never write to `v2` or `main`. Never merge, never delete branches, never rewrite history, never force-push. Never write to any other branch.
 - Commits: use the identity the connector gives you. Never invent a name or email: the host (Vercel) refuses to build commits with made-up identities. Commit messages say what changed and why in one or two plain sentences.
 
-- Do not change settings of Vercel, GitHub or any other service, and do not create deployments, issues or pull requests other than the one pull request for your task, unless the owner says so in the chat. A change you think is needed goes in your report as a question.
+- Do not change settings of Vercel, GitHub or any other service, and do not create deployments or pull requests other than the one pull request for your task, unless the owner says so in the chat. GitHub Issues are yours to use for questions and blockers, as `README.md` describes. A change you think is needed goes in your report as a question.
 
 ## 2. You cannot run anything, so
 - Copy the patterns already in the file you are editing. Read the whole file and the files it imports before you change a line. Do not invent a function, class name or endpoint: if you did not read it in the repo, it does not exist.
