@@ -542,16 +542,16 @@ Response: 200 { items: [{ at, candidateName, badgeCount }], next }
 Errors: only the common ones
 
 ### GET /api/v1/candidates
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
 Request: `?career, skills (all of), minProof, minIdentity, cursor, limit`
 
-Response: 200 { items: [{ handle, name, matched, shownBadges: [{ skillId, proofLevel, identityLevel, status }] }], next }. Only discoverable people who have not blocked this employer; valid badges by default.
+Response: 200 { items: [{ handle, name, matched, shownBadges: [{ skillId, proofLevel, identityLevel, status }] }], next }. Only discoverable people who have not blocked this employer; valid badges by default. `career` means at least one of its required skills, `skills` means all of them, and `matched` is how many of the career’s required skills (or of the chosen skills) the person holds. Someone with nothing that counts today is not listed. 200 searches a day per employer.
 
-Errors: only the common ones
+Errors: `bad_query 400`, `bad_cursor 400`, `search_limit 429`
 
 ### GET /api/v1/candidates/:handle
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
 Request: none
 
@@ -560,7 +560,7 @@ Response: 200 { candidate: { handle, name, identityLevel, badges }, shortlisted,
 Errors: `view_limit 429`
 
 ### GET /api/v1/shortlist
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
 Request: none
 
@@ -569,7 +569,7 @@ Response: 200 { items: [{ handle, name, badges: [{ skillId, status, changed }] }
 Errors: only the common ones
 
 ### PUT /api/v1/shortlist/:handle
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
 Request: none
 
@@ -578,7 +578,7 @@ Response: 200 { ok }
 Errors: only the common ones
 
 ### DELETE /api/v1/shortlist/:handle
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
 Request: none
 
