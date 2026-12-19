@@ -13,6 +13,9 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T5 | "Report a problem" on the exam result screen | chatgpt/t5-report-result | merged | `1a31ebb`. [PR #7](https://github.com/john1183-prog/Skillink/pull/7). No fixes needed. |
 | T6 | "Report" next to Block in Seen by | chatgpt/t6-report-recruiter | merged | `22b3fd3`. [PR #8](https://github.com/john1183-prog/Skillink/pull/8). Fixed: the test file had literal backslash-n characters instead of line breaks (a syntax error that stopped every test). |
 | T7 | Plain-language Help topics for recruiters | chatgpt/t7-recruiter-help | todo | Brief: `tasks/T7-recruiter-help.md`. Text and one small Help change; uses only what the recruiter screens do today. |
+| T8 | "Find people": the approved recruiter's search screen | chatgpt/t8-find-people | todo | Brief: `tasks/T8-find-people.md`. Client only; the server is built. |
+| T9 | One person's profile, with Add to shortlist | chatgpt/t9-person-profile | todo | Brief: `tasks/T9-person-profile.md`. Client only. |
+| T10 | The shortlist screen | chatgpt/t10-shortlist | todo | Brief: `tasks/T10-shortlist.md`. Client only. |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
 
