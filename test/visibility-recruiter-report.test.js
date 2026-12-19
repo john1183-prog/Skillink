@@ -21,5 +21,5 @@ test('recruiter report controls stay separate from Block and can show only one f
   assert.match(visibility, /if \(openReport && openReport !== slot\) openReport\.replaceChildren\(\)/);
   assert.match(visibility, /send\.disabled = true/);
   assert.match(visibility, /send\.disabled = false/);
-  assert.match(visibility, /toast\(r\.status === 0/);
+  assert.match(visibility, /toast\(r\.status === 0/);\n  assert.match(visibility, /openReport = null; return/);\n  assert.match(visibility, /this employer, \$\{e\.employerName\}/);
 });
