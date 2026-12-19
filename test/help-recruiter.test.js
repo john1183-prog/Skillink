@@ -14,8 +14,10 @@ test('recruiters get plain-language Help for the current recruiter journey', () 
     'Your data',
     'Contact us',
   ]) assert.ok(help.includes(topic), `missing recruiter Help topic: ${topic}`);
+  assert.match(help, /suspended it/);
   assert.match(help, /12 months/);
   assert.match(help, /Nobody watched them take it/);
+  assert.match(help, /company name, website and CAC number are fixed/);
   assert.match(help, /mailto:skillink01@gmail\.com/);
 });
 
