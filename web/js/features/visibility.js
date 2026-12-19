@@ -5,6 +5,7 @@ import { band } from '../ui/band.js';
 import { errorBox, loading, offlineBox, stateBox } from '../ui/kit.js';
 import { loadCatalog } from '../core/catalog.js';
 import { dateOf, sharable } from '../shared/badges.js';
+import { toast } from '../ui/toast.js';
 
 export default function visibility() {
   const head = h('h1', null, 'Who can find me');
@@ -25,6 +26,7 @@ export default function visibility() {
       if (r.ok) { msg.textContent = on.checked ? 'Saved. Approved employers can now find you.' : 'Saved. Nobody can find you.'; msg.classList.add('good-line'); return; }
       msg.textContent = r.status === 0 ? 'You are offline. Connect and try again.' : 'That did not save. Choose from your current badges and try again.';
     } }, 'Save');
+    let openReport = null;
     const seen = views.items.map((e) => {
       const btn = h('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
         btn.disabled = true;
@@ -37,7 +39,24 @@ export default function visibility() {
         sub.textContent = e.blocked ? `Looked on ${dateOf(e.at)} · blocked` : `Looked on ${dateOf(e.at)}`;
       } }, e.blocked ? 'Unblock' : 'Block');
       const sub = h('span', { class: 'sub-line' }, e.blocked ? `Looked on ${dateOf(e.at)} · blocked` : `Looked on ${dateOf(e.at)}`);
-      return h('div', { class: 'link-row' }, h('div', { class: 'grow' }, h('b', null, e.employerName), sub), btn);
+      const slot = h('div');
+      const report = h('button', { class: 'btn small ghost', type: 'button', onclick: () => {
+        if (openReport && openReport !== slot) openReport.replaceChildren();
+        if (openReport === slot && slot.childNodes.length) { slot.replaceChildren(); openReport = null; return; }
+        openReport = slot;
+        const note = h('textarea', { id: 'report-employer-' + e.employerId, maxlength: 1000 });
+        const cancel = h('button', { class: 'btn small ghost', type: 'button', onclick: () => { slot.replaceChildren(); if (openReport === slot) openReport = null; } }, 'Cancel');
+        const send = h('button', { class: 'btn small', type: 'button', onclick: async () => {
+          send.disabled = true;
+          const r = await api('/api/v1/reports', { method: 'POST', body: { kind: 'recruiter', targetId: e.employerId, ...(note.value.trim() ? { note: note.value.trim() } : {}) } });
+          if (dead) return;
+          if (r.ok) { slot.replaceChildren(h('p', { class: 'muted' }, 'Thanks. A person will read your report.')); openReport = null; return; }
+          send.disabled = false;
+          toast(r.status === 0 ? "You're offline. Try again when you're connected." : (r.data?.error?.message || 'Could not send your report. Try again.'));
+        } }, 'Send report');
+        slot.replaceChildren(h('p', { class: 'muted' }, `Tell us what happened with this employer, ${e.employerName}.`), h('div', { class: 'field' }, h('label', { for: note.id }, 'What happened? (optional)'), note), h('div', { class: 'actions' }, send, cancel));
+      } }, 'Report');
+      return h('div', null, h('div', { class: 'link-row' }, h('div', { class: 'grow' }, h('b', null, e.employerName), sub), h('div', { class: 'row-actions' }, btn, report)), slot);
     });
     sheet.replaceChildren(...[head,
       h('p', null, 'Off until you turn it on. When it is on, approved employers can find you in a search and see only the badges you choose here. They never see your email.'),

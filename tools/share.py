@@ -159,6 +159,22 @@ try:
         check('Unblock takes it back', db('SELECT COUNT(*) FROM employer_blocks')[0][0] == 0)
         page.locator('#on').uncheck(); page.get_by_role('button', name='Save').click(); page.wait_for_selector('text=Nobody can find you'); check('turning it off says nobody can find you', db('SELECT discoverable FROM candidate_visibility')[0][0] == 0)
 
+        # -- Report next to Block in Seen by (T6): nothing is sent by the first tap, Cancel closes it, a blocked employer can still be reported
+        report = lambda: page.get_by_role('button', name='Report', exact=True)
+        check('each Seen by row offers Report next to Block', report().count() == 1 and page.get_by_role('button', name='Block', exact=True).count() == 1)
+        report().click(); page.wait_for_selector('text=What happened?')
+        check('Report opens a note box with Send report and Cancel, and sends nothing yet', page.get_by_role('button', name='Send report').count() == 1 and page.get_by_role('button', name='Cancel').count() == 1 and db('SELECT COUNT(*) FROM reports')[0][0] == 0)
+        page.get_by_role('button', name='Cancel').click()
+        check('Cancel closes the box and sends nothing', page.get_by_label('What happened?').count() == 0 and db('SELECT COUNT(*) FROM reports')[0][0] == 0)
+        report().click(); page.get_by_label('What happened?').fill('They asked me to pay a fee for the interview.'); page.get_by_role('button', name='Send report').click(); page.wait_for_selector('text=Thanks. A person will read your report.')
+        r = db("SELECT kind, target_id, note FROM reports WHERE kind = 'recruiter'"); check('Send report files one report about that employer with the note', r == [('recruiter', 'emp-1', 'They asked me to pay a fee for the interview.')], str(r))
+        page.get_by_role('button', name='Block', exact=True).click(); page.wait_for_selector('text=blocked')
+        report().click(); page.get_by_role('button', name='Send report').click(); page.wait_for_selector('text=Thanks. A person will read your report.')
+        check('a blocked employer can still be reported, and a repeat is thanked, not filed twice', db("SELECT COUNT(*) FROM reports WHERE kind = 'recruiter'")[0][0] == 1 and page.get_by_role('button', name='Unblock').count() == 1)
+        page.get_by_role('button', name='Unblock').click(); page.wait_for_function('() => !document.body.innerText.includes("blocked")')
+        stray = re.findall(r'\b(?:null|undefined|NaN)\b', page.locator('body').inner_text()); check('Seen by shows no stray null, undefined or NaN after reporting', not stray, str(stray))
+        db("DELETE FROM reports WHERE kind = 'recruiter'")
+
         # -- Report a problem on the exam result screen (T5): a separate box from the contest, a real report row, no stray words
         page.goto(BASE + f'/exam/result/{a1}'); page.wait_for_selector('.good-line')
         box = page.locator('details', has_text='Something went wrong with this exam?')
@@ -198,6 +214,7 @@ try:
         sheet(browser, 'share-ready', state, '/passport/share', '.check-row', lambda pg: (pg.get_by_role('button', name='Create link').click(), pg.wait_for_selector('text=Your link is ready')))
         sheet(browser, 'badge', state, f'/badges/{bid1}', '.fact')
         sheet(browser, 'visibility', state, '/passport/visibility', '.check-row')
+        sheet(browser, 'seenby-report', state, '/passport/visibility', '.check-row', lambda pg: pg.get_by_role('button', name='Report', exact=True).click())
         sheet(browser, 'result', state, f'/exam/result/{a1}', '.good-line')
         sheet(browser, 'result-report', state, f'/exam/result/{a1}', '.good-line', lambda pg: pg.locator('details', has_text='Something went wrong with this exam?').locator('summary').click())
 
