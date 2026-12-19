@@ -159,6 +159,20 @@ try:
         check('Unblock takes it back', db('SELECT COUNT(*) FROM employer_blocks')[0][0] == 0)
         page.locator('#on').uncheck(); page.get_by_role('button', name='Save').click(); page.wait_for_selector('text=Nobody can find you'); check('turning it off says nobody can find you', db('SELECT discoverable FROM candidate_visibility')[0][0] == 0)
 
+        # -- Report a problem on the exam result screen (T5): a separate box from the contest, a real report row, no stray words
+        page.goto(BASE + f'/exam/result/{a1}'); page.wait_for_selector('.good-line')
+        box = page.locator('details', has_text='Something went wrong with this exam?')
+        check('the result screen offers a separate report box, closed at first', box.count() == 1 and box.get_attribute('open') is None)
+        box.locator('summary').click(); page.wait_for_selector('text=What went wrong?')
+        check('the box says it is about the exam and does not change the result', 'does not change your result' in box.inner_text(), box.inner_text()[:160])
+        page.get_by_role('button', name='Send report').click(); page.wait_for_selector('text=Thanks. A person will read your report.')
+        r = db("SELECT kind, target_id, note FROM reports WHERE kind = 'result'"); check('sending with no note files a result report about this attempt', r == [('result', a1, '')], str(r))
+        page.goto(BASE + f'/exam/result/{a1}'); page.wait_for_selector('.good-line'); page.locator('details', has_text='Something went wrong with this exam?').locator('summary').click()
+        page.get_by_label('What went wrong?').fill('  Question 4 showed two right answers.  '); page.get_by_role('button', name='Send report').click(); page.wait_for_selector('text=Thanks. A person will read your report.')
+        check('a second send is thanked and not filed twice', db("SELECT COUNT(*) FROM reports WHERE kind = 'result'")[0][0] == 1, str(db("SELECT kind, target_id, note FROM reports")))
+        stray = re.findall(r'\b(?:null|undefined|NaN)\b', page.locator('body').inner_text()); check('the result screen shows no stray null, undefined or NaN after reporting', not stray, str(stray))
+        db("DELETE FROM reports WHERE kind = 'result'")
+
         # -- keyboard only: Create link with Enter
         page.goto(BASE + '/passport/share'); page.wait_for_selector('text=Choose badges'); before = db('SELECT COUNT(*) FROM share_links')[0][0]
         page.get_by_role('button', name='Create link').focus(); page.keyboard.press('Enter'); page.wait_for_selector('text=Your link is ready')
@@ -185,6 +199,7 @@ try:
         sheet(browser, 'badge', state, f'/badges/{bid1}', '.fact')
         sheet(browser, 'visibility', state, '/passport/visibility', '.check-row')
         sheet(browser, 'result', state, f'/exam/result/{a1}', '.good-line')
+        sheet(browser, 'result-report', state, f'/exam/result/{a1}', '.good-line', lambda pg: pg.locator('details', has_text='Something went wrong with this exam?').locator('summary').click())
 
         # -- sign-out wipes the passport from the phone
         page.goto(BASE + '/settings'); page.wait_for_selector('text=Sign out'); check('before sign-out the passport copy is on the phone', 'p:passport' in idb(page).get('kv', []))

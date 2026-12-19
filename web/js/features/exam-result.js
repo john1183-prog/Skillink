@@ -6,6 +6,7 @@ import { loading, stateBox } from '../ui/kit.js';
 import { TERMS } from '../shared/exam.js';
 import { clearOpenExam, dropRun } from '../core/exam-store.js';
 import { refreshPassport } from '../core/badges.js';
+import { toast } from '../ui/toast.js';
 
 const date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 const OUTCOME = { upheld: 'A person looked again and the result was changed.', rejected: 'A person looked again and the result stands.' };
@@ -23,6 +24,24 @@ function noteForm({ label, action, done, send }) {
     msg.textContent = r.status === 0 ? 'You are offline. Your words are still here; send when you are back online.' : ERR[r.data?.error?.code] ?? 'That did not send. Try again.';
   } }, 'Send');
   return h('div', { class: 'field' }, h('label', { for: ta.id }, label), ta, msg, h('div', { class: 'actions' }, go));
+}
+
+function resultReport(id) {
+  const summary = h('summary', null, 'Something went wrong with this exam?');
+  const ta = h('textarea', { id: 'result-report-note', maxlength: TERMS.reportNote });
+  const details = h('details', { class: 'xt' }, summary,
+    h('p', { class: 'muted' }, 'This is for problems with the exam itself, like a broken question or a page that did not work. It does not change your result.'),
+    h('div', { class: 'field' }, h('label', { for: ta.id }, 'What went wrong? (optional)'), ta),
+    h('div', { class: 'actions' }, h('button', { class: 'btn sun', type: 'button', onclick: async (event) => {
+      const send = event.currentTarget;
+      send.disabled = true;
+      const note = ta.value.trim();
+      const r = await api('/api/v1/reports', { method: 'POST', body: { kind: 'result', targetId: id, ...(note ? { note } : {}) } });
+      if (r.ok) return details.replaceChildren(summary, h('p', { class: 'muted' }, 'Thanks. A person will read your report.'));
+      send.disabled = false;
+      toast(r.status === 0 ? "You're offline. Try again when you're connected." : (r.data?.error?.message || 'Could not send your report. Try again.'));
+    } }, 'Send report')));
+  return details;
 }
 
 export default function result({ params }) {
@@ -69,6 +88,7 @@ export default function result({ params }) {
       parts.push(h('details', { class: 'xt' }, h('summary', null, 'Think this result is wrong?'), h('p', { class: 'muted' }, `You can ask a person to look again until ${date(d.contestUntil)}.`), box));
       box.append(noteForm({ label: 'What should they look at?', action: 'contest', send: { id }, done: load }));
     }
+    parts.push(resultReport(id));
     parts.push(h('div', { class: 'actions' }, d.passed === false || d.passed === undefined ? h('a', { class: 'btn ghost', href: '/exams' }, 'Exams') : null, home));
     sheet.replaceChildren(...parts);
   }
