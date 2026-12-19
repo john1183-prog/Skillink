@@ -50,11 +50,11 @@ export default function visibility() {
           send.disabled = true;
           const r = await api('/api/v1/reports', { method: 'POST', body: { kind: 'recruiter', targetId: e.employerId, ...(note.value.trim() ? { note: note.value.trim() } : {}) } });
           if (dead) return;
-          if (r.ok) { slot.replaceChildren(h('p', { class: 'muted' }, 'Thanks. A person will read your report.')); return; }
+          if (r.ok) { slot.replaceChildren(h('p', { class: 'muted' }, 'Thanks. A person will read your report.')); openReport = null; return; }
           send.disabled = false;
           toast(r.status === 0 ? "You're offline. Try again when you're connected." : (r.data?.error?.message || 'Could not send your report. Try again.'));
         } }, 'Send report');
-        slot.replaceChildren(h('div', { class: 'field' }, h('label', { for: note.id }, 'What happened? (optional)'), note), h('div', { class: 'actions' }, send, cancel));
+        slot.replaceChildren(h('p', { class: 'muted' }, `Tell us what happened with this employer, ${e.employerName}.`), h('div', { class: 'field' }, h('label', { for: note.id }, 'What happened? (optional)'), note), h('div', { class: 'actions' }, send, cancel));
       } }, 'Report');
       return h('div', null, h('div', { class: 'link-row' }, h('div', { class: 'grow' }, h('b', null, e.employerName), sub), h('div', { class: 'row-actions' }, btn, report)), slot);
     });
