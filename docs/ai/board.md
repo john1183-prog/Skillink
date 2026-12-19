@@ -23,7 +23,7 @@ T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out
 
 ## What Claude checks before merging
 1. The diff matches the task and nothing else changed.
-2. `node scripts/check.js && node --test` pass, then `npm run build && node scripts/budget.js` is inside the allowance.
+2. `node scripts/check.js && node --test` pass, then `npm run build && node scripts/budget.js` is inside the allowance. While GitHub Actions is unavailable (Dec 2026 to Jan 2027) the whole of CI minus Firefox and WebKit is `bash scripts/verify-local.sh` (it takes step names, so it can run in pieces: `node`, `flows content staff hire`, `learning`, `exam`, `share webcrypto pages`); run it before every push.
 3. The browser tools (`tools/learning.py`, `tools/staff.py`, `tools/pages.py`, ...) run on the branch at all eight widths, and the screenshots are read. A new interaction gets a check in a tool before it merges.
 4. Questions for the owner in the report are answered.
 5. Anything touching sign-in, sessions, signing keys, authorisation or personal data waits for the owner's OK.

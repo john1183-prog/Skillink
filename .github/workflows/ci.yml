@@ -1,7 +1,15 @@
 name: CI
+# Minutes are limited (Dec 2026: the jobs stopped starting at all). One run per change: pushes to v2 and main, pull requests for every other
+# branch (ChatGPT opens one at the start of each task), older runs of the same branch cancelled, and ChatGPT's notes folder skipped.
 on:
   push:
+    branches: [v2, main]
+    paths-ignore: ['docs/ai/**']
   pull_request:
+    paths-ignore: ['docs/ai/**']
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -38,8 +46,11 @@ jobs:
       # The recruiter home (chat 11): join and every employer state at eight widths, E108, a free-mail address, Download my data.
       - run: python3 tools/hire.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: staff-screens
           path: |
             /tmp/staff
@@ -48,8 +59,11 @@ jobs:
       # in under 90 seconds, practice with the network cut, resume, sign-out wipe, keyboard only, slow 4G with the CPU slowed 4 times.
       - run: python3 tools/learning.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: learning-screens
           path: /tmp/learning
       # The exam gate and runner (chat 7b): every exam screen at eight widths with the four checks, taps to the first question,
@@ -57,8 +71,11 @@ jobs:
       # no blocking, no key on the phone, sign-out wipe, slow CPU on slow 4G. Runs against the stamped build, as a phone gets it.
       - run: python3 tools/exam.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: exam-screens
           path: /tmp/exam
       # Badges, passport and sharing (chat 8): the passport, badge, share and visibility screens at eight widths with the four checks,
@@ -66,8 +83,11 @@ jobs:
       # blocks, the passport read offline, the sign-out wipe, keyboard only. Runs against the stamped build.
       - run: python3 tools/share.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: share-screens
           path: /tmp/share
       # The public pages (chat 9): the passport, print, QR, dead-link, check and information pages in Chromium with JavaScript off at eight
@@ -75,8 +95,11 @@ jobs:
       # tags and image, the QR code decoded back to the link, and the print layout as a PDF. Runs against the stamped build.
       - run: python3 tools/pages.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: pages-screens
           path: /tmp/pages
   # Does the browser verify Ed25519 with WebCrypto (E4)? Optional feature, so "unsupported" passes; a wrong answer fails.
@@ -100,8 +123,11 @@ jobs:
       - run: pip install playwright pillow && playwright install --with-deps firefox webkit
       - run: python3 tools/pages.py firefox webkit
       - uses: actions/upload-artifact@v4
-        if: always()
+        # Only when a job fails, and only for 3 days: every run used to leave about 120 MB of screenshots and the repository hit
+        # GitHub's artifact storage limit (Dec 2026), which made every upload, and so every job, fail.
+        if: failure()
         with:
+          retention-days: 3
           name: pages-screens-other-engines
           path: /tmp/pages
   # The exam engine gates (chat 5): 200 candidates at once (answer save p95 under 100 ms) and the server killed mid-attempt

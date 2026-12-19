@@ -37,15 +37,18 @@ for (const ep of ENDPOINTS) {
       else { assert.equal(status, 401); assert.equal(body.error?.code, 'unauthorized'); }
     } finally { s.close(); }
     // Every signed-in role that a session can have today. A fresh app each time, because some endpoints delete the caller.
-    for (const role of ['candidate', 'recruiter', 'reviewer', 'admin']) {
+    for (const role of ['candidate', 'recruiter', 'approved', 'reviewer', 'admin']) { // 'approved' is a recruiter whose employer is approved
       s = await boot();
       try {
-        s.app.db.prepare('INSERT INTO users (id, email, created_at, last_seen_at, role) VALUES (?, ?, 1, 1, ?)').run(role, `${role}@example.com`, role);
+        s.app.db.prepare('INSERT INTO users (id, email, created_at, last_seen_at, role) VALUES (?, ?, 1, 1, ?)').run(role, `${role}@example.com`, role === 'approved' ? 'recruiter' : role);
+        if (role === 'approved') s.app.db.prepare("INSERT INTO employers (id, state, owner_id, name, website, hiring_for, role_title, created_at, updated_at) VALUES ('emp-a', 'approved', 'approved', 'Acme Ltd', 'https://acme.example', 'clerks', 'HR', 1, 1)").run();
         // Staff accounts get a session from the staff door, the only kind staff endpoints accept (E25).
         const cookie = `skillink_sid=${createSession({ db: s.app.db, now: Date.now }, role, 'test', ['reviewer', 'admin'].includes(role) ? 'staff' : 'code').token}`;
         const { status, body } = await call(s, cookie);
-        const allowed = rolesOf(ep).includes(role === 'recruiter' ? 'recruiter' : role);
-        if (allowed) assert.ok(!['unauthorized', 'forbidden_role'].includes(body.error?.code), `${role} may call this, got ${status} ${body.error?.code}`);
+        const allowed = rolesOf(ep).includes(role);
+        // An unapproved recruiter is let through the role check on approved-only rows and told why they cannot go on (E125).
+        if (role === 'recruiter' && !allowed && rolesOf(ep).includes('approved')) { assert.equal(status, 403); assert.equal(body.error?.code, 'employer_not_approved'); }
+        else if (allowed) assert.ok(!['unauthorized', 'forbidden_role'].includes(body.error?.code), `${role} may call this, got ${status} ${body.error?.code}`);
         else { assert.equal(status, 403, `${role} must be refused`); assert.equal(body.error?.code, 'forbidden_role'); }
       } finally { s.close(); }
     }
