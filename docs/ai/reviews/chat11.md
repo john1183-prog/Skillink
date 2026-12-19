@@ -28,3 +28,11 @@ Both forms behave as the brief says. `tools/staff.py` now exercises them: nothin
 - ChatGPT opened Issue #5 and PR #6 to move coordination to GitHub Issues. That is a process decision for the owner; the agreed channel is still this branch (E116). Nothing was changed because of it. PR #6 is left open and unmerged.
 - The board's "Cleanup" paragraph asks for task branches to be deleted after merge. I have not deleted any branch. The owner can delete `chatgpt/t2-*`, `t3-*` and `t4-*` once satisfied; PRs #2 to #4 are closed with a pointer to the merge commits.
 - Report claims about CI (run numbers, test counts) were true as far as I checked, and CI is a fair source. The browser claims ("eight-width checks passed") were true only for screens that the tools already covered: none of the three new interactions was inside a tool, which is how the T2 bug got through. From now on a task that adds an interaction must say which tool covers it, and I add the check when it does not.
+
+# Review notes, T5 and T6 (19 Dec 2026, same chat)
+
+Both pull requests were small, matched their briefs, followed the new rules (the reports said "CI did not run" and named the interactions no tool covered), and avoided the native-null trap. Reviewed with `scripts/verify-local.sh` (GitHub Actions is off until January) and the browser tools in Chromium at eight widths, screenshots read.
+
+- **T5** merged as `1a31ebb`, no fixes. Added to `tools/share.py`, on the real result screen: the box is closed at first, a send with no note files one result report about that attempt, a second send files nothing new, no stray null, and the opened box at eight widths.
+- **T6** merged as `22b3fd3`, one fix: `test/visibility-recruiter-report.test.js` contained literal backslash-n characters where line breaks belong. That is a syntax error and it stopped `scripts/check.js` and every test. ChatGPT cannot run code and CI is off, so nothing could have caught it but a review. **Lesson for you: after writing a file, read it back and look for a stray `\n`, a missing quote or a half-written line.** Added to `tools/share.py`: Report beside Block, the box, Cancel, the filed report, a blocked employer, no stray null, and the open box at eight widths.
+- The size allowances held (T5 and T6 together are about 0.8 KB of the 90 KB all-screens budget).

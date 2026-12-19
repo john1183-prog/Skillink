@@ -30,6 +30,7 @@ That changes how you work. Read these rules in full before every task.
 - A bug you find outside your task: do not fix it. Describe it in your report with the file and line.
 
 - `h()` skips `null`, `undefined` and `false` children. The native `append`, `prepend`, `replaceChildren` and `before` do NOT: they print the word "null". Never hand them a value that can be missing. Build the list first and use `.filter(Boolean)`, or pass the value through `h()`. This bug has reached review twice (T2, T4) and CI did not see it.
+- After you write or edit any file, read it back and look for a stray `\n` where a line break belongs, a missing quote or bracket, or a half-written line. You cannot run the code, so the read-back is the only check before review (T6 shipped a test file that was one syntax error).
 - If your task adds a button, form or state, say in the report which browser tool covers it (`tools/learning.py`, `tools/staff.py`, `tools/pages.py`, `tools/exam.py`). If none does, say so: a Claude chat adds the check. "The eight-width checks passed" means nothing for a screen the tool never opens.
 
 ## 4. Stop and ask
