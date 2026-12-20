@@ -94,6 +94,7 @@ export default async function hirePeople() {
     if (!append) {
       cursor = null;
       results.replaceChildren();
+      moreWrap.replaceChildren();
       resultStatus.textContent = '';
     }
     const params = new URLSearchParams();
