@@ -452,31 +452,31 @@ Response: 200 { ok }. Undoes a block; asking twice is fine.
 Errors: only the common ones
 
 ### GET /api/v1/me/invites
-Who: candidate (candidate). Ownership: self. Planned for chat 11.
+Who: candidate (candidate). Ownership: self. Built.
 
-Request: none
+Request: `?cursor`
 
-Response: 200 { items: [{ id, employerName, roleTitle, message, replyTo, sentAt, state }], next }
+Response: 200 { items: [{ id, employerName, roleTitle, message, replyTo, sentAt, state }], next }. Newest first, 20 a page. The employer’s id is never shown.
 
-Errors: only the common ones
+Errors: `bad_cursor 400`
 
 ### POST /api/v1/invites/:id/decline
-Who: candidate (candidate). Ownership: owner. Planned for chat 11.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
-Response: 200 { ok }
+Response: 200 { ok }. Final for that employer: it cannot invite this person again. Asking twice is fine.
 
-Errors: only the common ones
+Errors: `not_found 404`
 
 ### POST /api/v1/invites/:id/block
-Who: candidate (candidate). Ownership: owner. Planned for chat 11.
+Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
-Response: 200 { ok }. Blocks the employer.
+Response: 200 { ok }. Blocks the employer: the person drops out of its search, shortlist and invitations. Asking twice is fine.
 
-Errors: only the common ones
+Errors: `not_found 404`
 
 ### POST /api/v1/reports
 Who: candidate (candidate). Ownership: self. Built.
@@ -587,13 +587,13 @@ Response: 200 { ok }
 Errors: only the common ones
 
 ### POST /api/v1/candidates/:handle/invite
-Who: approved (approved). Ownership: employer. Planned for chat 11.
+Who: approved (approved). Ownership: employer. Built.
 
-Request: `{ roleTitle (100), message (500), replyTo: email or web address }`
+Request: `{ roleTitle (100), message (500, optional), replyTo: email or web address starting with https:// }`
 
-Response: 201 { id }. Emails the candidate. Their address is never returned.
+Response: 201 { id }. Emails the candidate; their address is never returned. Only to someone whose profile this employer has opened (`view_first` 409), once (`already_invited` 409), never again after a decline (`invite_declined` 409). A hidden, blocked or unknown person is `not_found` 404. 20 a day for a new employer, 50 after 30 days (`invite_limit` 429).
 
-Errors: `bad_invite 400`, `invite_limit 429`
+Errors: `bad_invite 400`, `not_found 404`, `view_first 409`, `already_invited 409`, `invite_declined 409`, `invite_limit 429`
 
 ### GET /api/v1/staff/review/next
 Who: staff (reviewer, admin). Ownership: staff. Built.

@@ -26,7 +26,7 @@ export function approvedEmployer(db, user) {
 const visibleSql = `SELECT cv.user_id, cv.handle, cv.shown_badge_ids FROM candidate_visibility cv 
   WHERE cv.discoverable = 1 AND NOT EXISTS (SELECT 1 FROM employer_blocks b WHERE b.candidate_id = cv.user_id AND b.employer_id = ?)`;
 const visibleRows = (db, employerId) => db.prepare(visibleSql).all(employerId);
-const visibleOne = (db, employerId, handle) => (typeof handle === 'string' && HANDLE.test(handle) ? db.prepare(`${visibleSql} AND cv.handle = ?`).get(employerId, handle) : undefined);
+export const visibleCandidate = (db, employerId, handle) => (typeof handle === 'string' && HANDLE.test(handle) ? db.prepare(`${visibleSql} AND cv.handle = ?`).get(employerId, handle) : undefined);
 
 // The badges this person chose to show, each with where it stands today.
 function shown(db, row, run) {
@@ -96,7 +96,7 @@ export function searchCandidates(ctx, employer, query, limiter) {
 export function getCandidate(ctx, employer, handle) {
   const { db, now } = ctx;
   const t = now();
-  const row = visibleOne(db, employer.id, handle);
+  const row = visibleCandidate(db, employer.id, handle);
   if (!row) throw notFound();
   // A view is logged once a day per person, and only new people count towards the day's limit.
   if (!db.prepare('SELECT 1 FROM employer_views WHERE employer_id = ? AND candidate_id = ? AND at > ?').get(employer.id, row.user_id, t - DAY)) {
@@ -121,7 +121,7 @@ export function getCandidate(ctx, employer, handle) {
 }
 
 export function addShortlist(ctx, employer, handle) {
-  const row = visibleOne(ctx.db, employer.id, handle);
+  const row = visibleCandidate(ctx.db, employer.id, handle);
   if (!row) throw notFound();
   ctx.db.prepare('INSERT OR IGNORE INTO shortlist_entries (employer_id, candidate_id, added_at) VALUES (?, ?, ?)').run(employer.id, row.user_id, ctx.now());
   return { ok: true };

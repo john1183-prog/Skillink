@@ -21,6 +21,7 @@ import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
 import { createCheck, listChecks } from './checks.js';
+import { createInvite, decideInvite, listInvites } from './invites.js';
 import { addShortlist, approvedEmployer, getCandidate, listShortlist, removeShortlist, searchCandidates } from './candidates.js';
 import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
@@ -527,6 +528,10 @@ export function createApi({ ctx, config, mailer, limiter }) {
     shortlistList: ({ res, session }) => sendJson(res, 200, listShortlist(ctx, approved(session))),
     shortlistAdd: ({ res, session, params }) => sendJson(res, 200, addShortlist(ctx, approved(session), params.handle)),
     shortlistRemove: ({ res, session, params }) => sendJson(res, 200, removeShortlist(ctx, approved(session), params.handle)),
+    invitesCreate: async ({ req, res, session, params }) => sendJson(res, 201, await createInvite(ctx, approved(session), params.handle, await readJson(req, 4096), limiter, mailer)),
+    invitesList: ({ res, session, url }) => sendJson(res, 200, listInvites(ctx, needRole({ session }, 'candidate').user, Object.fromEntries(url.searchParams))),
+    invitesDecline: ({ res, session, params }) => sendJson(res, 200, decideInvite(ctx, needRole({ session }, 'candidate').user, params.id, 'declined')),
+    invitesBlock: ({ res, session, params }) => sendJson(res, 200, decideInvite(ctx, needRole({ session }, 'candidate').user, params.id, 'blocked')),
     async checksCreate({ req, res, session }) {
       const { user } = needRole({ session }, 'recruiter');
       sendJson(res, 200, createCheck(ctx, user, await readJson(req, 4096), limiter));
@@ -599,6 +604,10 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['POST', '/api/v1/shares', handlers.shareCreate],
     ['GET', '/api/v1/shares', handlers.shareList],
     ['DELETE', '/api/v1/shares/:id', handlers.shareRevoke],
+    ['POST', '/api/v1/candidates/:handle/invite', handlers.invitesCreate],
+    ['GET', '/api/v1/me/invites', handlers.invitesList],
+    ['POST', '/api/v1/invites/:id/decline', handlers.invitesDecline],
+    ['POST', '/api/v1/invites/:id/block', handlers.invitesBlock],
     ['GET', '/api/v1/candidates', handlers.candidatesSearch],
     ['GET', '/api/v1/candidates/:handle', handlers.candidatesGet],
     ['GET', '/api/v1/shortlist', handlers.shortlistList],
