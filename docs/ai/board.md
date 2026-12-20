@@ -16,6 +16,8 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T8 | "Find people": the approved recruiter's search screen | chatgpt/t8-find-people | todo | Brief: `tasks/T8-find-people.md`. Client only; the server is built. |
 | T9 | One person's profile, with Add to shortlist | chatgpt/t9-person-profile | todo | Brief: `tasks/T9-person-profile.md`. Client only. |
 | T10 | The shortlist screen | chatgpt/t10-shortlist | todo | Brief: `tasks/T10-shortlist.md`. Client only. |
+| T11 | The invite form on a person's profile | chatgpt/t11-invite-form | todo (after T9 has merged) | Brief: `tasks/T11-invite-form.md`. Client only; the server is built. |
+| T12 | The student's Invitations screen | chatgpt/t12-invitations-screen | todo | Brief: `tasks/T12-invitations-screen.md`. Client only; the server is built. |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
 
