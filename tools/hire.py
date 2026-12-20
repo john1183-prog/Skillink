@@ -140,6 +140,12 @@ with sync_playwright() as p:
     field().fill(SEED['code']); pg.get_by_role('button', name='Check').click(); pg.wait_for_function('() => /Python basics: Verified/.test(document.querySelector(".result")?.innerText || "")', timeout=6000)
     check('a signed badge code shows that one badge', 'Ada Obi' in pg.locator('.result').inner_text())
     check('two found checks are kept, a dead one is not, and the link was counted as opened', db('SELECT COUNT(*) FROM recruiter_checks')[0][0] == 2 and db('SELECT COUNT(*) FROM link_opens')[0][0] == 1)
+    # ---- Help for a recruiter (T7)
+    pg.goto(BASE + '/help'); pg.wait_for_selector('.sheet h1')
+    body = pg.locator('.sheet').inner_text()
+    check('a recruiter gets recruiter Help topics', all(t in body for t in ('After you join', 'Why we ask for a CAC number', 'Check a passport', 'What a badge proves', 'Your data', 'Still stuck?')), body[:240])
+    check('the recruiter Help says nothing about practice or the career quiz', not re.search(r'practice|compass|career', body, re.I), re.findall(r'(?i).{25}(?:practice|compass|career).{25}', body)[:3])
+    sheet(pg, 'help')
     c.close()
     # ---- a free-mail address is asked for a CAC number
     c = b.new_context(viewport={'width': 390, 'height': 900}); pg = c.new_page()
