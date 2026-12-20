@@ -546,7 +546,7 @@ Who: approved (approved). Ownership: employer. Built.
 
 Request: `?career, skills (all of), minProof, minIdentity, cursor, limit`
 
-Response: 200 { items: [{ handle, name, matched, shownBadges: [{ skillId, proofLevel, identityLevel, status }] }], next }. Only discoverable people who have not blocked this employer; valid badges by default. `career` means at least one of its required skills, `skills` means all of them, and `matched` is how many of the career’s required skills (or of the chosen skills) the person holds. Someone with nothing that counts today is not listed. 200 searches a day per employer.
+Response: 200 { items: [{ handle, name, matched, shownBadges: [{ skillId, proofLevel, identityLevel, status }] }], next, capped }. Only discoverable people who have not blocked this employer; valid badges by default. `career` means at least one of its required skills, `skills` means all of them, and `matched` is how many of the career’s required skills (or of the chosen skills) the person holds. Someone with nothing that counts today is not listed. 200 searches a day per employer. One search reaches at most its first 100 people: `capped` is true when there were more, and the person narrows it with a career or skills.
 
 Errors: `bad_query 400`, `bad_cursor 400`, `search_limit 429`
 
@@ -555,9 +555,9 @@ Who: approved (approved). Ownership: employer. Built.
 
 Request: none
 
-Response: 200 { candidate: { handle, name, identityLevel, badges }, shortlisted, invited }. Counts as a view: logged, and limited per day.
+Response: 200 { candidate: { handle, name, identityLevel, badges }, shortlisted, invited }. Counts as a view: logged, and limited per day. A hidden, blocked, unknown or malformed handle is one answer, `not_found` 404; 100 such guesses a day per employer, then `lookup_limit` 429.
 
-Errors: `view_limit 429`
+Errors: `not_found 404`, `view_limit 429`, `lookup_limit 429`
 
 ### GET /api/v1/shortlist
 Who: approved (approved). Ownership: employer. Built.

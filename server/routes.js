@@ -524,9 +524,9 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
     // ---- An approved recruiter's search, one profile and shortlist (chat 11). Anyone else is told employer_not_approved. ----
     candidatesSearch: ({ res, session, url }) => sendJson(res, 200, searchCandidates(ctx, approved(session), Object.fromEntries(url.searchParams), limiter)),
-    candidatesGet: ({ res, session, params }) => sendJson(res, 200, getCandidate(ctx, approved(session), params.handle)),
+    candidatesGet: ({ res, session, params }) => sendJson(res, 200, getCandidate(ctx, approved(session), params.handle, limiter)),
     shortlistList: ({ res, session }) => sendJson(res, 200, listShortlist(ctx, approved(session))),
-    shortlistAdd: ({ res, session, params }) => sendJson(res, 200, addShortlist(ctx, approved(session), params.handle)),
+    shortlistAdd: ({ res, session, params }) => sendJson(res, 200, addShortlist(ctx, approved(session), params.handle, limiter)),
     shortlistRemove: ({ res, session, params }) => sendJson(res, 200, removeShortlist(ctx, approved(session), params.handle)),
     invitesCreate: async ({ req, res, session, params }) => sendJson(res, 201, await createInvite(ctx, approved(session), params.handle, await readJson(req, 4096), limiter, mailer)),
     invitesList: ({ res, session, url }) => sendJson(res, 200, listInvites(ctx, needRole({ session }, 'candidate').user, Object.fromEntries(url.searchParams))),

@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { HttpError } from './lib/http.js';
 import { logError } from './lib/log.js';
-import { CANDIDATE_LIMITS, visibleCandidate } from './candidates.js';
+import { CANDIDATE_LIMITS, missed, visibleCandidate } from './candidates.js';
 
 const DAY = 86_400_000;
 export const INVITE_LIMITS = { perDayNew: 20, perDayAfter30Days: 50, keepDays: 365, page: 20 };
@@ -38,7 +38,7 @@ function replyTo(v) {
 export async function createInvite(ctx, employer, handle, input, limiter, mailer) {
   const { db, now } = ctx;
   const row = visibleCandidate(db, employer.id, handle);
-  if (!row) throw new HttpError(404, 'not_found', 'We could not find that person.'); // hidden, blocked, unknown: one answer
+  if (!row) throw missed(employer, limiter); // hidden, blocked, unknown: one answer, and guessing is limited
   const b = input && typeof input === 'object' && !Array.isArray(input) ? input : null;
   if (!b) throw bad('Send the role, a message and where to reply.');
   const f = { roleTitle: roleTitle(b.roleTitle), message: message(b.message), replyTo: replyTo(b.replyTo) };

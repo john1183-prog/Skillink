@@ -7,11 +7,14 @@ import { identityLabel, proofLabel } from '../web/js/shared/badges.js';
 import { COUNTS, WORD, createStanding, skillName } from './pages/standing.js';
 
 const DAY = 86_400_000;
-export const CANDIDATE_LIMITS = { searchesPerDay: 200, viewsNew: 60, viewsAfter30Days: 150, newForDays: 30, page: 20, maxSkills: 10 };
+// maxDepth: one search never reaches past its first 100 people (narrow it to see others); missesPerDay: guesses at a handle that is hidden, blocked or unknown.
+export const CANDIDATE_LIMITS = { searchesPerDay: 200, viewsNew: 60, viewsAfter30Days: 150, newForDays: 30, page: 20, maxSkills: 10, maxDepth: 100, missesPerDay: 100 };
 const PROOF_RANK = ['online_quiz_unsupervised'];
 const IDENTITY_RANK = ['email', 'school_email'];
 const HANDLE = /^[A-Za-z0-9_-]{1,64}$/;
 const notFound = () => new HttpError(404, 'not_found', 'We could not find that person.');
+// A guess at a handle that is not there counts against the employer; enough of them and the answer changes, so a guessing script learns nothing and is stopped.
+export const missed = (employer, limiter) => (limiter.allow(`miss:employer:${employer.id}`, CANDIDATE_LIMITS.missesPerDay, DAY) ? notFound() : new HttpError(429, 'lookup_limit', 'Too many of those people could not be found. Try again tomorrow.'));
 const badQuery = (m) => new HttpError(400, 'bad_query', m);
 
 // The employer behind a recruiter, if (and only if) it is approved.
@@ -88,16 +91,17 @@ export function searchCandidates(ctx, employer, query, limiter) {
   items.sort((a, b) => b.matched - a.matched || b.latest - a.latest || (a.handle < b.handle ? -1 : 1));
   const after = q.cursor ? items.findIndex((i) => i.matched === q.cursor.matched && i.latest === q.cursor.latest && i.handle === q.cursor.handle) + 1 : 0;
   if (q.cursor && after === 0) throw new HttpError(400, 'bad_cursor', 'That page marker is not valid any more. Search again.');
-  const page = items.slice(after, after + q.limit);
+  const reach = Math.min(items.length, CANDIDATE_LIMITS.maxDepth);
+  const page = items.slice(after, Math.min(after + q.limit, reach));
   const last = page.at(-1);
-  return { items: page.map(({ latest, ...i }) => i), next: after + q.limit < items.length ? `${last.matched}:${last.latest}:${last.handle}` : null };
+  return { items: page.map(({ latest, ...i }) => i), next: page.length && after + page.length < reach ? `${last.matched}:${last.latest}:${last.handle}` : null, capped: items.length > CANDIDATE_LIMITS.maxDepth };
 }
 
-export function getCandidate(ctx, employer, handle) {
+export function getCandidate(ctx, employer, handle, limiter) {
   const { db, now } = ctx;
   const t = now();
   const row = visibleCandidate(db, employer.id, handle);
-  if (!row) throw notFound();
+  if (!row) throw missed(employer, limiter);
   // A view is logged once a day per person, and only new people count towards the day's limit.
   if (!db.prepare('SELECT 1 FROM employer_views WHERE employer_id = ? AND candidate_id = ? AND at > ?').get(employer.id, row.user_id, t - DAY)) {
     const raised = t - (employer.decided_at ?? employer.created_at) >= CANDIDATE_LIMITS.newForDays * DAY;
@@ -120,9 +124,9 @@ export function getCandidate(ctx, employer, handle) {
   };
 }
 
-export function addShortlist(ctx, employer, handle) {
+export function addShortlist(ctx, employer, handle, limiter) {
   const row = visibleCandidate(ctx.db, employer.id, handle);
-  if (!row) throw notFound();
+  if (!row) throw missed(employer, limiter);
   ctx.db.prepare('INSERT OR IGNORE INTO shortlist_entries (employer_id, candidate_id, added_at) VALUES (?, ?, ?)').run(employer.id, row.user_id, ctx.now());
   return { ok: true };
 }
