@@ -1,0 +1,152 @@
+import { h } from '../core/dom.js';
+import { api } from '../core/api.js';
+import { loadCatalog } from '../core/catalog.js';
+import { band } from '../ui/band.js';
+import { loading } from '../ui/kit.js';
+
+const shell = (...kids) => h('div', null, band({ slim: true }), h('section', { class: 'sheet' }, ...kids));
+const message = (text, role = 'status') => h('p', { class: 'muted', role }, text);
+
+export default async function hirePeople() {
+  const sheet = h('section', { class: 'sheet' }, loading(3));
+  const root = h('div', null, band({ slim: true }), sheet);
+  let catalog;
+  try {
+    const loaded = await loadCatalog();
+    catalog = loaded.catalog;
+  } catch {
+    catalog = null;
+  }
+  if (!catalog) {
+    sheet.replaceChildren(h('h1', null, 'Find people'), h('p', { class: 'muted' }, 'The career and skill list is not available. Connect to the internet and try again.'));
+    return { el: root, title: 'Find people' };
+  }
+
+  const skillNames = new Map(catalog.skills.map((skill) => [skill.id, skill.name]));
+  const career = h('select', { name: 'career' },
+    h('option', { value: '' }, 'Any career'),
+    ...[...catalog.careers].sort((a, b) => a.name.localeCompare(b.name)).map((item) => h('option', { value: item.id }, item.name)));
+  const identity = h('select', { name: 'minIdentity' },
+    h('option', { value: '' }, 'Any email'),
+    h('option', { value: 'school_email' }, 'School email only'));
+  const skillChecks = catalog.skills.map((skill) => {
+    const input = h('input', { type: 'checkbox', value: skill.id });
+    const label = h('label', { class: 'pick' }, input, h('span', null, skill.name));
+    return { id: skill.id, input, label };
+  });
+  const skillSet = h('div', { class: 'picks' }, skillChecks.map((item) => item.label));
+  const skillsDetails = h('details', { class: 'help-box' },
+    h('summary', null, 'Choose skills'),
+    h('p', { class: 'muted' }, 'They must have all of these. Choose up to 10.'),
+    skillSet);
+  const formError = h('p', { class: 'err', role: 'alert' });
+  const searchButton = h('button', { class: 'btn sun', type: 'submit' }, 'Search');
+  const form = h('form', null,
+    h('label', { class: 'field' }, 'Career', career),
+    skillsDetails,
+    h('label', { class: 'field' }, 'Email', identity),
+    formError,
+    searchButton);
+  const results = h('div', { class: 'rows' });
+  const resultStatus = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' });
+  const moreWrap = h('div', { class: 'actions' });
+  let cursor = null;
+  let requestId = 0;
+  let busy = false;
+
+  const selectedSkills = () => skillChecks.filter((item) => item.input.checked).map((item) => item.id);
+  const setError = (text) => { formError.textContent = text; };
+
+  skillChecks.forEach((item) => item.input.addEventListener('change', () => {
+    const chosen = selectedSkills();
+    if (chosen.length > 10) {
+      item.input.checked = false;
+      setError('Choose up to 10 skills.');
+    } else {
+      setError('');
+    }
+  }));
+
+  const rowFor = (person) => {
+    const selectedCareer = catalog.careers.find((item) => item.id === career.value);
+    const badges = person.shownBadges.map((badge) => h('span', {
+      class: 'tag ' + (badge.status === 'valid' ? 'good' : 'warn'),
+    }, skillNames.get(badge.skillId) || 'Skill', ' · ', badge.status === 'valid' ? 'Verified' : 'Expiring soon'));
+    return h('a', { class: 'row', href: '/hire/people/' + encodeURIComponent(person.handle) },
+      h('div', { class: 'grow' },
+        h('div', { class: 'name' }, person.name || 'Name not given'),
+        selectedCareer ? h('div', { class: 'muted' }, `Has ${person.matched} of the ${selectedCareer.required.length} skills this career needs`) : null,
+        h('div', { class: 'pill-row' }, badges)));
+  };
+
+  const showMore = async () => {
+    if (!cursor || busy) return;
+    await search(true);
+  };
+
+  async function search(append = false) {
+    if (busy) return;
+    busy = true;
+    const id = ++requestId;
+    searchButton.disabled = true;
+    moreButton.disabled = true;
+    setError('');
+    if (!append) {
+      cursor = null;
+      results.replaceChildren();
+      resultStatus.textContent = '';
+    }
+    const params = new URLSearchParams();
+    if (career.value) params.set('career', career.value);
+    const skills = selectedSkills();
+    if (skills.length) params.set('skills', skills.join(','));
+    if (identity.value) params.set('minIdentity', identity.value);
+    if (append && cursor) params.set('cursor', cursor);
+    params.set('limit', '20');
+    resultStatus.textContent = append ? 'Loading more people…' : 'Searching…';
+    const r = await api('/api/v1/candidates?' + params.toString());
+    if (id !== requestId) return;
+    busy = false;
+    searchButton.disabled = false;
+    moreButton.disabled = false;
+    if (!r.ok) {
+      resultStatus.textContent = '';
+      const code = r.data?.error?.code;
+      if (r.status === 0) setError('You seem to be offline. Connect and try again.');
+      else {
+        setError(r.data?.error?.message || 'We could not search for people. Try again.');
+        if (code === 'employer_not_approved') formError.append(' ', h('a', { class: 'inline', href: '/hire' }, 'See where your approval stands'));
+      }
+      return;
+    }
+    setError('');
+    const items = r.data.items || [];
+    const rows = items.map(rowFor);
+    if (rows.length) results.append(...rows);
+    cursor = r.data.next;
+    resultStatus.textContent = '';
+    if (!results.childElementCount) {
+      resultStatus.textContent = 'Nobody matches yet. Try fewer skills or a different career.';
+    } else if (r.data.capped && !cursor) {
+      resultStatus.textContent = 'You are seeing the first 100 people. Choose a career or skills to narrow your search.';
+    }
+    moreWrap.replaceChildren(...(cursor ? [moreButton] : []));
+  }
+
+  const moreButton = h('button', { class: 'btn ghost', type: 'button', onclick: showMore }, 'Show more people');
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    cursor = null;
+    search(false);
+  });
+
+  sheet.replaceChildren(
+    h('h1', null, 'Find people'),
+    h('p', { class: 'muted' }, 'These are people who chose to be found. You see only the badges they chose to show, as they stand today.'),
+    form,
+    resultStatus,
+    results,
+    moreWrap);
+  return { el: root, title: 'Find people' };
+}
