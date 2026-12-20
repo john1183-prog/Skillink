@@ -4,9 +4,6 @@ import { loadCatalog } from '../core/catalog.js';
 import { band } from '../ui/band.js';
 import { loading } from '../ui/kit.js';
 
-const shell = (...kids) => h('div', null, band({ slim: true }), h('section', { class: 'sheet' }, ...kids));
-const message = (text, role = 'status') => h('p', { class: 'muted', role }, text);
-
 export default async function hirePeople() {
   const sheet = h('section', { class: 'sheet' }, loading(3));
   const root = h('div', null, band({ slim: true }), sheet);
@@ -51,6 +48,7 @@ export default async function hirePeople() {
   const resultStatus = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' });
   const moreWrap = h('div', { class: 'actions' });
   let cursor = null;
+  let activeFilters = { career: '', skills: [], identity: '' };
   let requestId = 0;
   let busy = false;
 
@@ -68,7 +66,7 @@ export default async function hirePeople() {
   }));
 
   const rowFor = (person) => {
-    const selectedCareer = catalog.careers.find((item) => item.id === career.value);
+    const selectedCareer = catalog.careers.find((item) => item.id === activeFilters.career);
     const badges = person.shownBadges.map((badge) => h('span', {
       class: 'tag ' + (badge.status === 'valid' ? 'good' : 'warn'),
     }, skillNames.get(badge.skillId) || 'Skill', ' · ', badge.status === 'valid' ? 'Verified' : 'Expiring soon'));
@@ -92,16 +90,16 @@ export default async function hirePeople() {
     moreButton.disabled = true;
     setError('');
     if (!append) {
+      activeFilters = { career: career.value, skills: selectedSkills(), identity: identity.value };
       cursor = null;
       results.replaceChildren();
       moreWrap.replaceChildren();
       resultStatus.textContent = '';
     }
     const params = new URLSearchParams();
-    if (career.value) params.set('career', career.value);
-    const skills = selectedSkills();
-    if (skills.length) params.set('skills', skills.join(','));
-    if (identity.value) params.set('minIdentity', identity.value);
+    if (activeFilters.career) params.set('career', activeFilters.career);
+    if (activeFilters.skills.length) params.set('skills', activeFilters.skills.join(','));
+    if (activeFilters.identity) params.set('minIdentity', activeFilters.identity);
     if (append && cursor) params.set('cursor', cursor);
     params.set('limit', '20');
     resultStatus.textContent = append ? 'Loading more people…' : 'Searching…';
