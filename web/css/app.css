@@ -396,3 +396,6 @@ ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li
 .linkbox .actions { margin-top: 0; }
 .state.revoked { color: var(--bad); }
 .linkbox + .muted { margin-top: 12px; font-size: 14px; }
+
+/* Invitation messages preserve the employer's line breaks. */
+.invite-message { white-space: pre-line; }

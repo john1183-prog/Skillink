@@ -26,6 +26,7 @@ route('/exam/:skill', () => import('./features/exam-gate.js'), STUDENT);
 route('/passport', () => import('./features/passport.js'), STUDENT);
 route('/passport/share', () => import('./features/share.js'), STUDENT);
 route('/passport/visibility', () => import('./features/visibility.js'), STUDENT);
+route('/passport/invitations', () => import('./features/invitations.js'), STUDENT);
 route('/badges/:id', () => import('./features/badge.js'), STUDENT);
 route('/hire', () => import('./features/hire.js'), ['recruiter']);
 route('/hire/check', () => import('./features/hire-check.js'), ['recruiter']);
