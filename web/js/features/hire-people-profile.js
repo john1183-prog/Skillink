@@ -1,0 +1,69 @@
+import { h } from '../core/dom.js';
+import { api } from '../core/api.js';
+import { band } from '../ui/band.js';
+import { loading, offlineBox, stateTag } from '../ui/kit.js';
+import { dateOf, identityLabel } from '../shared/badges.js';
+
+const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
+
+export default function hirePeopleProfile({ params }) {
+  const sheet = h('section', { class: 'sheet' }, loading());
+  const el = h('div', null, band({ slim: true }), sheet);
+  let dead = false;
+
+  const back = h('a', { class: 'btn ghost', href: '/hire/people' }, 'Back to search');
+  const links = () => h('div', { class: 'actions' }, back, h('a', { class: 'btn ghost', href: '/hire/shortlist' }, 'Shortlist'));
+
+  function failure(r) {
+    const code = r.data?.error?.code;
+    if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Person'), offlineBox('You seem to be offline. Connect and try again.'), links());
+    if (code === 'not_found' || r.status === 404) return sheet.replaceChildren(
+      h('h1', null, 'Person not found'),
+      h('p', { class: 'muted' }, 'We could not find that person. They may have stopped sharing, or the link may be old.'),
+      links());
+    const msg = r.data?.error?.message || 'That did not work. Try again.';
+    sheet.replaceChildren(h('h1', null, 'Person'), h('p', { class: 'err', role: 'alert' }, msg),
+      code === 'view_limit' || code === 'employer_not_approved' || r.status === 403 || r.status === 429
+        ? h('a', { class: 'btn ghost', href: '/hire' }, 'Recruiter workspace') : null, links());
+  }
+
+  async function load() {
+    const r = await api('/api/v1/candidates/' + encodeURIComponent(params.handle));
+    if (dead) return;
+    if (!r.ok) return failure(r);
+    const { candidate, shortlisted } = r.data;
+    let saved = !!shortlisted;
+    const button = h('button', { class: 'btn sun', type: 'button' }, saved ? 'Remove from shortlist' : 'Add to shortlist');
+    const err = h('p', { class: 'err', role: 'alert' });
+    button.addEventListener('click', async () => {
+      button.disabled = true; err.textContent = '';
+      const next = !saved;
+      const result = await api('/api/v1/shortlist/' + encodeURIComponent(candidate.handle), { method: next ? 'PUT' : 'DELETE' });
+      if (dead) return;
+      button.disabled = false;
+      if (!result.ok) { err.textContent = result.status === 0 ? 'You seem to be offline. Connect and try again.' : result.data?.error?.message || 'That did not work. Try again.'; return; }
+      saved = next;
+      button.textContent = saved ? 'Remove from shortlist' : 'Add to shortlist';
+    });
+
+    const badges = candidate.badges.length ? candidate.badges.map((b) => h('div', { class: 'row' },
+      h('div', { class: 'grow' },
+        h('div', { class: 'name' }, b.skill),
+        h('div', { class: 'muted' }, b.how),
+        h('div', { class: 'muted' }, b.status === 'valid' ? 'Valid until ' + dateOf(b.expiresAt)
+          : b.status === 'expiring' ? 'Ends ' + dateOf(b.expiresAt)
+            : b.status === 'expired' ? 'Ended ' + dateOf(b.expiresAt) : b.word)),
+      TAG[b.status] ? stateTag(TAG[b.status]) : h('span', { class: 'tag mute' }, b.word)))
+      : [h('p', { class: 'muted' }, 'They are not showing any badges right now.')];
+
+    sheet.replaceChildren(
+      h('h1', null, candidate.name || 'Name not given'),
+      h('p', { class: 'muted' }, identityLabel(candidate.identityLevel)),
+      h('div', { class: 'rows' }, ...badges),
+      h('p', { class: 'muted' }, 'The person can see that your company looked, by its name and the date. They never see your name or email.'),
+      err, h('div', { class: 'actions' }, button), links());
+  }
+
+  load();
+  return { el, title: 'Person', destroy: () => { dead = true; } };
+}
