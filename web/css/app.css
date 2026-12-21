@@ -55,6 +55,7 @@ html[data-effects="reduced"] .glass {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   min-width: 68px; min-height: 52px; text-decoration: none; color: var(--text-3); font: 500 12px/1 var(--font-ui);
 }
+.tabbar.five a { min-width: 0; flex: 1; }
 .tabbar a[aria-current="page"] { color: var(--ink); font-weight: 600; }
 .tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 
@@ -225,6 +226,8 @@ table.grid { width: 100%; min-width: 520px; border-collapse: collapse; font-size
 .good-line { color: var(--good); font-weight: 600; margin-top: 14px; }
 .help-box { margin-top: 12px; }
 .help-box summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 500; }
+.help-box summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.help-box[open] summary::after { transform: rotate(-135deg); }
 .qcard .actions { position: sticky; bottom: 0; z-index: 2; margin-top: 12px; padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--paper); box-shadow: 0 -8px 8px -8px rgba(31, 36, 48, .18); }
 table.grid.errors { min-width: 0; }
 .grid.errors td:last-child { overflow-wrap: anywhere; }

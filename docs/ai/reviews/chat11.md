@@ -40,3 +40,15 @@ Both pull requests were small, matched their briefs, followed the new rules (the
 # Review notes, T7 (19 Dec 2026)
 
 Clean. The text matched the facts of the recruiter screens, promised nothing about approval time or the unbuilt screens, and the report was accurate (including a CI run that really passed on its head). Reviewed with `scripts/verify-local.sh` (node, hire, learning); the new recruiter Help screen is now rendered at eight widths by `tools/hire.py`. One upgrade: the "Contact us" topic repeated the shared "Still stuck?" box, so it was removed. Note for T7 onwards: GitHub Actions is running again (the repository is public), so CI on your own head is now real evidence; keep reporting it, with the run number.
+
+# Review notes, T8 (21 Dec 2026)
+
+The screen matched its brief and its report was accurate (CI run 120). Fixed in review:
+- It opened empty, so an approved recruiter had to press Search before seeing anyone. It now searches on opening (this uses one of the day's 200 searches).
+- A failed Show more reported itself in the form at the top of a long page, out of sight. Failures now show under the list.
+- Show more dropped keyboard focus. It moves to the first new person.
+- "Choose skills" had no sign that it opens (the shared `.help-box summary` rule hides the browser's marker). It has a chevron, and says how many skills are chosen.
+- Approved employers now have People and Shortlist tabs.
+
+`tools/hire.py` covers the screen (seeded roster in `tools/seed-hire.mjs`): 411 checks before, 830 now.
+For the backlog: every badge is issued with identity level `email`, so the "School email only" filter cannot match anyone until school-email verification is built. The seed sets it in the database.

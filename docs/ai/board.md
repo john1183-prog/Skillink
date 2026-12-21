@@ -13,7 +13,7 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T5 | "Report a problem" on the exam result screen | chatgpt/t5-report-result | merged | `1a31ebb`. [PR #7](https://github.com/john1183-prog/Skillink/pull/7). No fixes needed. |
 | T6 | "Report" next to Block in Seen by | chatgpt/t6-report-recruiter | merged | `22b3fd3`. [PR #8](https://github.com/john1183-prog/Skillink/pull/8). Fixed: the test file had literal backslash-n characters instead of line breaks (a syntax error that stopped every test). |
 | T7 | Plain-language Help topics for recruiters | chatgpt/t7-recruiter-help | merged | `e3bfca8`. [PR #9](https://github.com/john1183-prog/Skillink/pull/9). One upgrade: the separate Contact us topic was dropped because the shared Still stuck box already says it. CI had passed on ChatGPT's head (run 116). |
-| T8 | "Find people": the approved recruiter's search screen | chatgpt/t8-find-people | todo | Brief: `tasks/T8-find-people.md`. Client only; the server is built. |
+| T8 | "Find people": the approved recruiter's search screen | chatgpt/t8-find-people | merged | Reviewed: first search on open, approved-employer tabs, errors under the list, focus after Show more. Notes in `reviews/chat11.md`. [PR #10](https://github.com/john1183-prog/Skillink/pull/10). |
 | T9 | One person's profile, with Add to shortlist | chatgpt/t9-person-profile | todo | Brief: `tasks/T9-person-profile.md`. Client only. |
 | T10 | The shortlist screen | chatgpt/t10-shortlist | todo | Brief: `tasks/T10-shortlist.md`. Client only. |
 | T11 | The invite form on a person's profile | chatgpt/t11-invite-form | todo (after T9 has merged) | Brief: `tasks/T11-invite-form.md`. Client only; the server is built. |

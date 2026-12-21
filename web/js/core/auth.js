@@ -37,7 +37,7 @@ async function remember(user) {
 }
 
 async function forget() {
-  store.set({ user: null });
+  store.set({ user: null, employerState: null });
   try {
     await del('kv', 'user');
   } catch {
@@ -84,6 +84,7 @@ export async function loadUser() {
   if (!res.ok || !res.data) return; // offline or unreachable: keep what we have
   if (res.data.user) {
     await remember(res.data.user);
+    store.set({ employerState: res.data.employer ? res.data.employer.state : null });
     flush();
   } else {
     await forget(); // the session ended (signed out elsewhere, or expired)

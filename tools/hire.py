@@ -2,7 +2,8 @@
 (pending, needs info, approved, not approved, suspended), each at the eight widths of section 11 with the four checks, no text under
 12 px, taps at least 44 px, and no stray words like "null". Also: a free-mail address is asked for a CAC number, an edit that changes
 something sends needs_info back to pending (E108), an approved employer's identity is fixed on screen, and Download my data holds the
-employer record. Usage: python3 tools/hire.py   Writes screenshots to /tmp/hire. Exits 1 if any check fails."""
+employer record. An approved employer's Find people screen: tabs, the first page, Show more, every filter, the empty, capped, limit,
+offline and not-approved states. Usage: python3 tools/hire.py   Writes screenshots to /tmp/hire. Exits 1 if any check fails."""
 import ast, atexit, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
@@ -27,7 +28,7 @@ CLIP = """() => { const w = window.innerWidth, bad = [];
   for (const el of document.querySelectorAll('.sheet, .btn, .field input, .verdict, h1, h2')) {
     const r = el.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > w + 1)) bad.push(el.tagName + '.' + el.className + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); }
   return bad; }"""
-TAPS = """() => [...document.querySelectorAll('.sheet .btn, .sheet input, .sheet button')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().height))"""
+TAPS = """() => [...document.querySelectorAll('.sheet .btn, .sheet input, .sheet button')].map((e) => (e.type === 'checkbox' || e.type === 'radio') && e.checkVisibility() ? e.closest('label') || e : e).filter((e) => e.checkVisibility() && e.getBoundingClientRect().height < 44).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().height))"""
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
@@ -155,6 +156,80 @@ with sync_playwright() as p:
     pg.get_by_label('CAC registration number').fill('rc 123456'); pg.get_by_role('button', name='Send for checking').click()
     pg.wait_for_function('() => document.querySelector(".sheet h1") && document.querySelector(".sheet h1").innerText === "We are checking your details"', timeout=6000)
     check('the CAC number is kept tidy and shown', db("SELECT cac_number FROM employers WHERE name = 'Boss Stores'")[0][0] == 'RC 123456' and 'RC 123456' in pg.locator('.sheet').inner_text())
+    c.close()
+    # ---- Find people (T8): an approved employer's search. Service workers are blocked here so that answers can be faked below.
+    c = b.new_context(viewport={'width': 390, 'height': 900}, service_workers='block'); pg = c.new_page()
+    REC = 'rec@findco.example'; sign_in(pg, REC); fill(pg, name='Find Co', site='https://findco.example')
+    pg.get_by_role('button', name='Send for checking').click()
+    pg.wait_for_function('() => document.querySelector(".sheet h1") && document.querySelector(".sheet h1").innerText === "We are checking your details"', timeout=6000)
+    tabs = lambda: [t.strip() for t in pg.locator('#tabbar a').all_inner_texts()]
+    check('an employer still waiting has three tabs', tabs() == ['Home', 'Check', 'Account'], tabs())
+    set_state(REC, 'approved'); open_home(pg, 'Your employer is approved')
+    pg.wait_for_function('() => document.querySelectorAll("#tabbar a").length === 5', timeout=6000)
+    check('an approved employer also gets People and Shortlist', tabs() == ['Home', 'People', 'Shortlist', 'Check', 'Account'], tabs())
+    for w in WIDTHS:
+        pg.set_viewport_size({'width': w, 'height': 900}); pg.wait_for_timeout(80)
+        bad = pg.evaluate("""() => { const n = document.querySelector('#tabbar').getBoundingClientRect(); return [...document.querySelectorAll('#tabbar a')].filter((a) => { const r = a.getBoundingClientRect(); return r.left < n.left - 1 || r.right > n.right + 1 || a.scrollWidth > a.clientWidth + 1 || r.height < 44; }).map((a) => a.innerText); }""")
+        check(f'five tabs fit the bar @{w}', not bad, str(bad))
+    pg.set_viewport_size({'width': 390, 'height': 900})
+    rows = pg.locator('.sheet .rows a.row'); note = pg.locator('.sheet [role=status]'); alert = pg.locator('.sheet > p.err'); more = pg.get_by_role('button', name='Show more people')
+    wait_rows = lambda n: pg.wait_for_function('(n) => document.querySelectorAll(".sheet .rows a.row").length === n', arg=n, timeout=8000)
+    search = lambda: pg.get_by_role('button', name='Search').click()
+    pg.locator('#tabbar a', has_text='People').click(); wait_rows(20)
+    check('opening Find people shows the first 20 at once', note.inner_text() == '20 people shown' and more.count() == 1, note.inner_text())
+    check('the People tab is lit', pg.locator('#tabbar a[aria-current=page]').inner_text().strip() == 'People')
+    check('the person with the most badges comes first', rows.first.inner_text().startswith('Chi Nwosu'), rows.first.inner_text()[:80])
+    more.click(); wait_rows(28)
+    names = [t.split('\n')[0] for t in rows.all_inner_texts()]
+    check('Show more adds the rest once each, and then goes away', len(set(rows.evaluate_all('(a) => a.map((e) => e.getAttribute("href"))'))) == 28 and more.count() == 0, f'{len(names)} rows, {more.count()} buttons')
+    check('focus moves to the first new person', pg.evaluate('() => [...document.querySelectorAll(".sheet .rows a.row")].indexOf(document.activeElement)') == 20)
+    check('hidden, private and ended-only people are never listed', not {'Hidden Hana', 'Private Pat', 'Gus Okon'} & set(names), str(names))
+    check('a person with no name is said so', 'Name not given' in names)
+    check('typed markup is shown as text', any('<img' in n for n in names) and pg.locator('.sheet .rows img, .sheet .rows b').count() == 0)
+    check('an ending badge says so', 'Expiring soon' in rows.filter(has_text='Ife Adeyemi').inner_text())
+    sheet(pg, 'people-results')
+    pg.get_by_label('Career').select_option('data-analyst'); search(); wait_rows(20)
+    check('a career says how many of its skills each person has', 'Has 3 of the 4 skills this career needs' in rows.first.inner_text(), rows.first.inner_text())
+    pg.get_by_label('Career').select_option('')
+    summary = pg.locator('.sheet details summary')
+    check('the skills control shows that it opens', summary.evaluate('(e) => getComputedStyle(e, "::after").borderBottomWidth') == '2px')
+    summary.click(); sheet(pg, 'people-skills')
+    pg.get_by_label('Python basics').check(); pg.get_by_label('SQL basics').check()
+    check('the closed control says how many skills are chosen', summary.inner_text().strip() == 'Skills chosen: 2', summary.inner_text())
+    search(); wait_rows(6)
+    check('skills mean all of them', all('Python basics' in t and 'SQL basics' in t for t in rows.all_inner_texts()))
+    boxes = pg.locator('.sheet .picks input')
+    for i in range(boxes.count()):
+        if not boxes.nth(i).is_checked(): boxes.nth(i).click()
+    check('an eleventh skill is refused', pg.locator('.sheet .picks input:checked').count() == 10 and 'up to 10' in pg.locator('.sheet form .err').inner_text())
+    for i in range(boxes.count()): boxes.nth(i).uncheck()
+    pg.get_by_label('Email').select_option('school_email'); search(); wait_rows(5)
+    check('school email only narrows to those badges', note.inner_text() == '5 people shown', note.inner_text())
+    pg.get_by_label('Email').select_option(''); pg.get_by_label('HTML and CSS').check(); pg.get_by_label('Statistics for analysis').check(); search()
+    pg.wait_for_function('() => /Nobody matches/.test(document.querySelector(".sheet [role=status]").innerText)', timeout=8000)
+    check('nobody matching is said plainly', rows.count() == 0 and more.count() == 0)
+    sheet(pg, 'people-none')
+    pg.get_by_label('HTML and CSS').uncheck(); pg.get_by_label('Statistics for analysis').uncheck(); summary.click()
+    API = '**/api/v1/candidates?**'
+    person = {'handle': 'sk-aaaaaaaa', 'name': 'One Person', 'matched': 1, 'shownBadges': [{'skillId': 'python-basics', 'status': 'valid'}]}
+    pg.route(API, lambda r: r.fulfill(json={'items': [person], 'next': None, 'capped': True})); search(); wait_rows(1)
+    check('a capped list says it is the first 100', 'first 100 people' in note.inner_text(), note.inner_text())
+    sheet(pg, 'people-capped'); pg.unroute(API)
+    pg.route(API, lambda r: r.fulfill(status=429, json={'error': {'code': 'search_limit', 'message': 'You have searched a lot today. Try again tomorrow.'}})); search()
+    pg.wait_for_selector('.sheet > p.err:not(:empty)', timeout=8000)
+    check('the daily limit is shown in the server’s words', 'searched a lot today' in alert.inner_text() and rows.count() == 0)
+    sheet(pg, 'people-limit'); pg.unroute(API)
+    search(); wait_rows(20); check('the error goes when the next search works', alert.inner_text() == '')
+    pg.route(API, lambda r: r.abort()); more.click(); pg.wait_for_selector('.sheet > p.err:not(:empty)', timeout=8000)
+    box = alert.bounding_box(); btn = more.bounding_box()
+    check('a failed Show more keeps the list and says why next to the button', rows.count() == 20 and 'offline' in alert.inner_text() and more.is_enabled() and 0 <= btn['y'] - box['y'] < 120, f'{box} {btn}')
+    sheet(pg, 'people-offline'); pg.unroute(API)
+    more.click(); wait_rows(28); check('and Show more works again', alert.inner_text() == '')
+    set_state(REC, 'suspended', 'Test'); search(); pg.wait_for_selector('.sheet > p.err a', timeout=8000)
+    check('a suspended employer is told, with the way back', pg.locator('.sheet > p.err a').get_attribute('href') == '/hire' and rows.count() == 0, alert.inner_text())
+    sheet(pg, 'people-not-approved')
+    open_home(pg, 'This account is suspended'); pg.wait_for_function('() => document.querySelectorAll("#tabbar a").length === 3', timeout=6000)
+    check('the extra tabs go when approval does', tabs() == ['Home', 'Check', 'Account'], tabs())
     c.close(); b.close()
 server.kill()
 print('\nFAILURES: ' + (', '.join(failures) if failures else 'none'))

@@ -20,7 +20,7 @@ const STATUS = {
   needs_info: ['We need a little more from you', 'Read our note, fix what it asks for and send your details again.'],
   not_approved: ['We could not approve this account', 'Our reason is below. If you think we got it wrong, email us.'],
   suspended: ['This account is suspended', 'Our reason is below. If you think it is a mistake, email us.'],
-  approved: ['Your employer is approved', 'Searching for graduates will open here soon.'],
+  approved: ['Your employer is approved', 'Browse people who have chosen to be found.'],
 };
 
 function form(e, done) {
@@ -67,6 +67,7 @@ function view(e, reload) {
     h('div', { class: 'actions' },
       shut || e.state === 'needs_info' ? null : h('button', { class: 'btn ghost', type: 'button', onclick: show }, 'Change my details'),
       shut ? h('a', { class: 'btn ghost', href: MAIL }, 'Email us') : null,
+      e.state === 'approved' ? h('a', { class: 'btn sun', href: '/hire/people' }, 'Find people') : null,
       h('a', { class: 'btn ghost', href: '/help' }, 'Help')),
     slot);
 }
@@ -75,6 +76,7 @@ export default async function hire() {
   const sheet = h('section', { class: 'sheet' }, loading(2));
   const load = async () => {
     const r = await api('/api/v1/employer');
+    if (r.ok) store.set({ employerState: r.data.employer ? r.data.employer.state : null });
     sheet.replaceChildren(r.status === 0 ? offlineBox('Your employer details are not kept on this phone.') : !r.ok ? errorBox('We could not load your employer page.') : view(r.data.employer, load));
   };
   load();

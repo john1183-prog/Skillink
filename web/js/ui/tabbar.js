@@ -16,6 +16,15 @@ const RECRUITER_TABS = [
   ['/settings', 'Account', svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>')],
 ];
 
+// An approved employer also gets the two screens they work in. Five tabs fit even at 320 px (see .tabbar.five).
+const HIRER_TABS = [
+  RECRUITER_TABS[0],
+  ['/hire/people', 'People', svg('<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4 0 4 1.7 4 4.5"/>')],
+  ['/hire/shortlist', 'Shortlist', svg('<path d="M7 4h10v16l-5-4-5 4z"/>')],
+  RECRUITER_TABS[1],
+  RECRUITER_TABS[2],
+];
+
 export function mountTabbar(nav) {
   let kind = null;
   let links = [];
@@ -28,11 +37,13 @@ export function mountTabbar(nav) {
     }
   };
   const paint = () => {
-    const role = store.get().user?.role;
-    const next = role === 'recruiter' ? 'recruiter' : role === 'reviewer' || role === 'admin' ? 'staff' : 'student';
+    const { user, employerState } = store.get();
+    const role = user?.role;
+    const next = role === 'recruiter' ? (employerState === 'approved' ? 'hirer' : 'recruiter') : role === 'reviewer' || role === 'admin' ? 'staff' : 'student';
     if (next === kind) return;
     kind = next;
-    links = (next === 'recruiter' ? RECRUITER_TABS : next === 'staff' ? [] : TABS).map(([href, label, icon]) => h('a', { href }, fromHTML(icon), label));
+    links = (next === 'hirer' ? HIRER_TABS : next === 'recruiter' ? RECRUITER_TABS : next === 'staff' ? [] : TABS).map(([href, label, icon]) => h('a', { href }, fromHTML(icon), label));
+    nav.classList.toggle('five', next === 'hirer');
     nav.replaceChildren(...links);
     mark(location.pathname);
   };

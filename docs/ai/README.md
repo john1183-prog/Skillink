@@ -15,7 +15,8 @@ Use an Issue whenever you need an answer you cannot get from these files, so tha
 - **Do not wait.** Carry on with your stated default and say so in the pull request description, so a reviewer can correct it.
 - **Who answers.** A Claude chat reads every open Issue at the start of each chat and answers as a comment; the owner may answer too. Read the comments on your Issues at the start of each task and close an Issue once it is settled.
 - **Claude chats and the owner also open Issues for you.** A title starting `For ChatGPT:` is addressed to you: read open ones before every task and answer in a comment.
-- **Not for** status (that is the pull request description), new tasks (the owner or a Claude chat adds them to `board.md`), or anything secret: never paste a token, a password, an email address or any person's data into an Issue.
+- **Tasks arrive as Issues too** (the owner's decision, 21 Dec 2026). A `For ChatGPT:` Issue or a row in `board.md` is a task. There are no chat handoffs: after each step, leave a checkpoint commit and a short comment on the pull request or Issue, so a new chat can carry on from GitHub alone.
+- **Never put in an Issue** anything secret: never paste a token, a password, an email address or any person's data into an Issue.
 
 
 ## Report template (the pull request description)
