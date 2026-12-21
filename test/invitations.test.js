@@ -9,8 +9,8 @@ const passport = readFileSync(new URL('../web/js/features/passport.js', import.m
 test('student invitations route and actions use the invitation endpoints', () => {
   assert.match(main, /route\('\/passport\/invitations'/);
   assert.match(invitations, /api\('\/api\/v1\/me\/invites'/);
-  assert.match(invitations, /\/decline/);
-  assert.match(invitations, /\/block/);
+  assert.match(invitations, /decide\('decline'/);
+  assert.match(invitations, /decide\('block'/);
   assert.match(invitations, /method: 'POST'/);
   assert.match(passport, /href: '\/passport\/invitations'/);
   assert.match(invitations, /rel: 'noopener noreferrer', target: '_blank'/);
