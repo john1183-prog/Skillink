@@ -84,7 +84,7 @@ export default function invitations() {
       h('h1', null, 'Invitations'),
       h('p', { class: 'muted' }, 'Skillink has not checked these offers. Never pay money to get a job.'),
       ...blocks,
-      next ? h('div', null, moreError, more) : null);
+      ...(next ? [h('div', null, moreError, more)] : []));
   }
 
   async function load() {
