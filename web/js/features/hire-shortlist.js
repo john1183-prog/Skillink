@@ -20,7 +20,7 @@ export default function hireShortlist() {
       h('a', { class: 'btn sun', href: '/hire/people' }, 'Find people'));
     const rows = items.map((person) => {
       const err = h('p', { class: 'err', role: 'alert' });
-      const remove = h('button', { class: 'btn small ghost', type: 'button' }, 'Remove');
+      const remove = h('button', { class: 'btn ghost', type: 'button' }, 'Remove');
       remove.addEventListener('click', async () => {
         remove.disabled = true; err.textContent = '';
         const r = await api('/api/v1/shortlist/' + encodeURIComponent(person.handle), { method: 'DELETE' });
