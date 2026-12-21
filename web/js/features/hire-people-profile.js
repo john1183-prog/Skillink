@@ -23,8 +23,9 @@ export default function hirePeopleProfile({ params }) {
       links());
     const msg = r.data?.error?.message || 'That did not work. Try again.';
     sheet.replaceChildren(h('h1', null, 'Person'), h('p', { class: 'err', role: 'alert' }, msg),
-      code === 'view_limit' || code === 'employer_not_approved' || r.status === 403 || r.status === 429
-        ? h('a', { class: 'btn ghost', href: '/hire' }, 'Recruiter workspace') : null, links());
+      ...(code === 'view_limit' || code === 'employer_not_approved' || r.status === 403 || r.status === 429
+        ? [h('a', { class: 'btn ghost', href: '/hire' }, 'Recruiter workspace')] : []),
+      links());
   }
 
   async function load() {
