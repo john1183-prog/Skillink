@@ -29,7 +29,7 @@ export default function passport() {
     if (!p.skills.length) {
       parts.push(h('p', { class: 'muted' }, 'No verified skills yet.'),
         h('p', { style: 'margin-top:16px' }, 'Pass a badge exam and it appears here, with how it was verified and when it ends. You then choose who sees it.'),
-        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/exams' }, 'Go to exams')));
+        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/exams' }, 'Go to exams'), h('a', { class: 'btn ghost', href: '/passport/invitations' }, 'Invitations')));
     } else {
       const n = verifiedCount(p);
       parts.push(h('p', { class: 'fact' }, h('b', null, String(n)), n === 1 ? ' verified skill' : ' verified skills'),
@@ -38,7 +38,8 @@ export default function passport() {
           stateTag(s.state)))),
         h('div', { class: 'actions' },
           p.skills.some((s) => sharable(s.badge)) ? h('a', { class: 'btn sun', href: '/passport/share' }, 'Share') : null,
-          h('a', { class: 'btn ghost', href: '/passport/visibility' }, 'Who can find me')));
+          h('a', { class: 'btn ghost', href: '/passport/visibility' }, 'Who can find me'),
+          h('a', { class: 'btn ghost', href: '/passport/invitations' }, 'Invitations')));
     }
     if (kept) parts.push(h('p', { class: 'muted' }, 'This is what the phone last saw. Reconnect to refresh it.'));
     sheet.replaceChildren(...parts);
