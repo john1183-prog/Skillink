@@ -30,6 +30,7 @@ route('/badges/:id', () => import('./features/badge.js'), STUDENT);
 route('/hire', () => import('./features/hire.js'), ['recruiter']);
 route('/hire/check', () => import('./features/hire-check.js'), ['recruiter']);
 route('/hire/people', () => import('./features/hire-people.js'), ['recruiter']);
+route('/hire/shortlist', () => import('./features/hire-shortlist.js'), ['recruiter']);
 route('/hire/signin', () => import('./features/hire-signin.js'));
 // The hidden staff door. Nothing links to it. Staff screens never touch the device's stored account.
 route('/staff', () => import('./features/staff-signin.js'));

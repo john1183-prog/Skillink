@@ -21,7 +21,7 @@ export const stateTag = (state) => h('span', { class: 'state ' + state }, svg(IC
 export const loading = (lines = 3) => h('div', { class: 'state-box', role: 'status', 'aria-label': 'Loading' }, Array.from({ length: lines }, () => h('div', { class: 'skeleton' })));
 export const stateBox = (kind, title, body, ...actions) =>
   h('div', { class: 'state-box ' + kind, role: kind === 'error' ? 'alert' : 'status' }, h('h2', null, title), h('p', null, body), actions.length ? h('div', { class: 'actions' }, actions) : null);
-export const offlineBox = (what) => stateBox('offline', 'You are offline', `${what} Connect to the internet once and it will be kept on this phone.`, h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'));
+export const offlineBox = (what, then = 'Connect to the internet once and it will be kept on this phone.') => stateBox('offline', 'You are offline', `${what} ${then}`, h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'));
 export const errorBox = (what) => stateBox('error', 'That did not work', `${what} Try again, and if it keeps happening use Help.`, h('button', { class: 'btn', onclick: () => location.reload() }, 'Try again'), h('a', { class: 'btn ghost', href: '/help' }, 'Help'));
 
 // A hand-drawn circle or tick that draws itself once (stroke only; reduced motion turns the drawing off).

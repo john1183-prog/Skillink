@@ -62,6 +62,7 @@ function view(e, reload) {
   const lines = [['Company', e.name], ['Website', e.website], ['Hiring for', e.hiringFor], ['Your job title', e.roleTitle], ['CAC number', e.cacNumber]]
     .filter(([, v]) => v).map(([k, v]) => h('p', null, h('span', { class: 'muted' }, `${k}: `), v));
   return h('div', null, h('h1', null, title), h('p', null, text),
+    e.state === 'approved' ? h('p', { class: 'muted' }, 'Your saved people are in your ', h('a', { class: 'inline', href: '/hire/shortlist' }, 'Shortlist'), '.') : null,
     e.reason ? h('div', { class: e.state === 'needs_info' ? 'verdict ask' : 'verdict no' }, h('strong', null, 'Our note'), h('p', null, e.reason)) : null,
     ...(e.state === 'needs_info' ? [] : lines), // the open form already shows them
     h('div', { class: 'actions' },
@@ -77,7 +78,7 @@ export default async function hire() {
   const load = async () => {
     const r = await api('/api/v1/employer');
     if (r.ok) store.set({ employerState: r.data.employer ? r.data.employer.state : null });
-    sheet.replaceChildren(r.status === 0 ? offlineBox('Your employer details are not kept on this phone.') : !r.ok ? errorBox('We could not load your employer page.') : view(r.data.employer, load));
+    sheet.replaceChildren(r.status === 0 ? offlineBox('Your employer details are not kept on this phone.', 'Connect to the internet to see them.') : !r.ok ? errorBox('We could not load your employer page.') : view(r.data.employer, load));
   };
   load();
   return { el: h('div', null, band({ slim: true }), sheet), title: 'Recruiter workspace' };
