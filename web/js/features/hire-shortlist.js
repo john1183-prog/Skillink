@@ -35,7 +35,7 @@ export default function hireShortlist() {
         const label = (names[b.skillId] || b.skillId) + ' · ' + (WORD[b.status] || WORD.unchecked);
         if (!TAG[b.status]) return h('span', { class: 'tag mute' }, label);
         const tag = stateTag(TAG[b.status]);
-        tag.append(' · ' + (names[b.skillId] || b.skillId));
+        tag.lastChild.textContent = label;
         return tag;
       });
       return h('div', { class: 'link-row' },
