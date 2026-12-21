@@ -31,9 +31,13 @@ export default function hireShortlist() {
         if (at !== -1) items.splice(at, 1);
         paint(items);
       });
-      const badges = person.badges.map((b) => TAG[b.status]
-        ? stateTag(TAG[b.status], names[b.skillId] ? names[b.skillId] + ' · ' + WORD[b.status] : WORD[b.status])
-        : h('span', { class: 'tag mute' }, (names[b.skillId] || b.skillId) + ' · ' + (WORD[b.status] || WORD.unchecked)));
+      const badges = person.badges.map((b) => {
+        const label = (names[b.skillId] || b.skillId) + ' · ' + (WORD[b.status] || WORD.unchecked);
+        if (!TAG[b.status]) return h('span', { class: 'tag mute' }, label);
+        const tag = stateTag(TAG[b.status]);
+        tag.append(' · ' + (names[b.skillId] || b.skillId));
+        return tag;
+      });
       return h('div', { class: 'link-row' },
         h('div', { class: 'grow' },
           h('b', null, h('a', { class: 'inline', href: '/hire/people/' + encodeURIComponent(person.handle) }, person.name || 'Name not given')),
