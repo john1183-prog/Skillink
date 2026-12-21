@@ -15,7 +15,7 @@ export default function invitations() {
   let busyMore = false;
 
   function reply(value) {
-    if (EMAIL.test(value)) return h('a', { class: 'inline', href: 'mailto:' + value }, value);
+    if (EMAIL.test(value)) return h('a', { class: 'inline', href: 'mailto:' + encodeURIComponent(value).replace('%40', '@') }, value);
     if (value.startsWith('https://')) return h('a', { class: 'inline', href: value, rel: 'noopener noreferrer', target: '_blank' }, value);
     return value;
   }
@@ -43,11 +43,12 @@ export default function invitations() {
           actions.append(decline, block);
         }
       };
-      const decide = async (how, button) => {
-        button.disabled = true; error.textContent = '';
+      const decide = async (how) => {
+        const all = [decline, block, keep];
+        all.forEach((b) => { b.disabled = true; }); error.textContent = '';
         const r = await api('/api/v1/invites/' + encodeURIComponent(item.id) + '/' + how, { method: 'POST' });
         if (dead) return;
-        button.disabled = false;
+        all.forEach((b) => { b.disabled = false; });
         if (!r.ok) { error.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'That did not work. Try again.'; return; }
         item.state = how === 'block' ? 'blocked' : 'declined';
         confirm = false;
@@ -55,13 +56,14 @@ export default function invitations() {
         status.textContent = item.state === 'blocked'
           ? 'You blocked this employer. They cannot find you or write to you again.'
           : 'You said no.';
+        status.focus();
       };
-      decline.addEventListener('click', () => decide('decline', decline));
-      block.addEventListener('click', () => confirm ? decide('block', block) : (confirm = true, drawActions()));
-      keep.addEventListener('click', () => { confirm = false; drawActions(); });
-      const status = h('p', { class: 'muted' }, item.state === 'declined' ? 'You said no.' : item.state === 'blocked' ? 'You blocked this employer. They cannot find you or write to you again.' : '');
+      decline.addEventListener('click', () => decide('decline'));
+      block.addEventListener('click', () => confirm ? decide('block') : (confirm = true, drawActions(), keep.focus()));
+      keep.addEventListener('click', () => { confirm = false; drawActions(); block.focus(); });
+      const status = h('p', { class: 'muted', role: 'status', tabindex: '-1' }, item.state === 'declined' ? 'You said no.' : item.state === 'blocked' ? 'You blocked this employer. They cannot find you or write to you again.' : '');
       drawActions();
-      return h('article', { class: 'fact' },
+      return h('article', { class: 'fact invite' },
         h('h2', { class: 'sub' }, item.employerName + ' invited you for: ' + item.roleTitle),
         h('p', { class: 'muted' }, dateOf(item.sentAt)),
         item.message ? h('p', { class: 'invite-message' }, item.message) : null,
@@ -78,7 +80,9 @@ export default function invitations() {
       if (dead) return;
       busyMore = false; more.disabled = false; more.textContent = 'Show more';
       if (!r.ok) { moreError.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'Could not load more invitations.'; return; }
+      const had = items.length;
       items.push(...r.data.items); next = r.data.next; paint();
+      sheet.querySelectorAll('article [role=status]')[had]?.focus(); // the button is gone or redrawn: carry on from the first new one
     });
     sheet.replaceChildren(
       h('h1', null, 'Invitations'),
@@ -90,7 +94,7 @@ export default function invitations() {
   async function load() {
     const r = await api('/api/v1/me/invites');
     if (dead) return;
-    if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Invitations'), offlineBox('Your invitations need an internet connection.'));
+    if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Invitations'), offlineBox('Your invitations are not kept on this phone.', 'Connect to the internet to see them.'));
     if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Invitations'), h('p', { class: 'err', role: 'alert' }, r.data?.error?.message || 'Your invitations did not load.'));
     items = r.data.items; next = r.data.next; paint();
   }

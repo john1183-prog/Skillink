@@ -52,3 +52,14 @@ The screen matched its brief and its report was accurate (CI run 120). Fixed in 
 
 `tools/hire.py` covers the screen (seeded roster in `tools/seed-hire.mjs`): 411 checks before, 830 now.
 For the backlog: every badge is issued with identity level `email`, so the "School email only" filter cannot match anyone until school-email verification is built. The seed sets it in the database.
+
+# Review notes, T10 and T12 (21 Dec 2026)
+
+Both matched their briefs and their reports were accurate (runs 128 and 127). Fixed in review:
+- T10: an expiring badge was described as "not valid any more". Only a badge that has stopped counting is now. A suspended employer gets the link to their approval page, and focus moves on after Remove.
+- T10, T12 and the recruiter home: `offlineBox` said the screen "will be kept on this phone", which these screens never are. It takes a second sentence now.
+- T12: a message with no spaces pushed the screen sideways at seven of the eight widths. An email reply address could carry `?bcc=` into the mailto link. Two answers could be sent at once. Focus was lost when the buttons changed.
+
+Lessons for you: text another person typed can be 500 characters with no space, so think about wrapping. Before reusing a shared helper such as `offlineBox`, read the words it adds.
+
+Browser checks: `tools/hire.py` (shortlist) and `tools/share.py` (invitations).

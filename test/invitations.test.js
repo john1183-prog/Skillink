@@ -22,3 +22,11 @@ test('only email and HTTPS reply destinations become links', () => {
   assert.match(invitations, /if \(value\.startsWith\('https:\/\/'\)\)/);
   assert.match(invitations, /return value;/);
 });
+
+test('what a person typed cannot push the screen sideways or add mail headers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL('../web/' + f, import.meta.url), 'utf8');
+  assert.match(read('css/app.css'), /\.invite, \.row \.name, \.link-row b \{ overflow-wrap: anywhere; \}/);
+  assert.match(read('js/features/invitations.js'), /'mailto:' \+ encodeURIComponent\(value\)\.replace\('%40', '@'\)/);
+  assert.match(read('js/features/invitations.js'), /not kept on this phone/);
+});
