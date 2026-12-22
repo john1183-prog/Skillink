@@ -35,27 +35,28 @@ function row(job, c) {
 export default async function jobs() {
   const sheet = h('section', { class: 'sheet' }, h('h1', null, 'Opportunities'), loading());
   const el = h('div', null, band({ slim: true }), sheet);
-  let dead = false, next = null, busy = false, items = [], selected = 'all';
+  let dead = false, next = null, busy = false, items = [], selected = 'all', loadError = '';
   const c = await context();
   if (dead) return { el, title: 'Opportunities' };
   if (!c) { sheet.replaceChildren(h('h1', null, 'Opportunities'), stateBox('offline', 'Jobs need a connection', 'Connect to load the skills and open listings.')); return { el, title: 'Opportunities' }; }
   const invites = h('a', { class: 'crumbs', href: '/passport/invitations' }, 'Invitations');
   if (c.signed) {
     const r = await api('/api/v1/me/invites');
-    if (r.ok && r.data.items.length) invites.textContent = `Invitations (${r.data.items.length})`;
+    if (r.ok && r.data.items.length) invites.textContent = `Invitations (${r.data.items.length}${r.data.next ? '+' : ''})`;
   }
   const filter = h('select', { 'aria-label': 'Filter by career' });
   const paint = () => {
     const shown = selected === 'all' ? items : items.filter((j) => careerFor(j, c).some((x) => x.id === selected));
     sheet.replaceChildren(h('h1', null, 'Opportunities'),
       h('p', { class: 'muted' }, 'Skillink has not checked these offers. Never pay money to get a job.'),
-      h('div', { class: 'actions' }, invites, h('a', { class: 'crumbs', href: '/insights/market' }, 'Market at a glance')),
+      h('div', { class: 'actions' }, invites),
       h('label', { class: 'field' }, 'Career', filter),
-      shown.length ? h('div', { class: 'rows' }, shown.map((j) => row(j, c))) : h('p', { class: 'muted' }, 'No open jobs match this career yet.'));
+      shown.length ? h('div', { class: 'rows' }, shown.map((j) => row(j, c))) : h('p', { class: 'muted' }, 'No open jobs match this career yet.'),
+      loadError ? h('p', { class: 'err', role: 'alert' }, loadError) : null);
+    filter.replaceChildren(h('option', { value: 'all' }, 'All careers'), ...c.catalog.careers.filter((career) => items.some((j) => careerFor(j, c).some((x) => x.id === career.id))).map((career) => h('option', { value: career.id }, career.name)));
+    filter.value = selected;
     if (next) sheet.append(h('button', { class: 'btn ghost', type: 'button', disabled: busy, onclick: more }, busy ? 'Loading…' : 'Show more'));
   };
-  filter.append(h('option', { value: 'all' }, 'All careers'), ...c.catalog.careers.filter((career) => items.some((j) => careerFor(j, c).some((x) => x.id === career.id))).map((career) => h('option', { value: career.id }, career.name)));
-  filter.value = selected;
   filter.addEventListener('change', () => { selected = filter.value; paint(); });
   async function more() {
     if (busy || !next && items.length) return;
@@ -63,7 +64,8 @@ export default async function jobs() {
     const r = await api('/api/v1/jobs?limit=50' + (next ? '&cursor=' + encodeURIComponent(next) : ''));
     busy = false;
     if (dead) return;
-    if (!r.ok) { sheet.append(h('p', { class: 'err', role: 'alert' }, error(r))); paint(); return; }
+    if (!r.ok) { loadError = error(r); paint(); return; }
+    loadError = '';
     items.push(...r.data.items); next = r.data.next; paint();
   }
   await more();
