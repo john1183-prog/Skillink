@@ -63,3 +63,11 @@ Both matched their briefs and their reports were accurate (runs 128 and 127). Fi
 Lessons for you: text another person typed can be 500 characters with no space, so think about wrapping. Before reusing a shared helper such as `offlineBox`, read the words it adds.
 
 Browser checks: `tools/hire.py` (shortlist) and `tools/share.py` (invitations).
+
+# Review notes, T9 (21 Dec 2026)
+
+Matched its brief; the report was accurate (run 124, after one rerun of the exam speed gate). Fixed in review:
+- The offline box again said the screen would be kept on the phone (see the T10 and T12 notes: the branch was made before them).
+- A revoked badge's word was printed twice. The line under the skill now only carries a date.
+- "Back to search" lost the filters. The search screen keeps its last filters while the app is open.
+- The shortlist (T10) said "Withdrawn" where the rest of the app says "Revoked". That was missed when T10 was reviewed.

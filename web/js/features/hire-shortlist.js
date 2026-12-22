@@ -4,7 +4,7 @@ import { band } from '../ui/band.js';
 import { loadCatalog } from '../core/catalog.js';
 import { loading, offlineBox, stateTag } from '../ui/kit.js';
 
-const WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Withdrawn', superseded: 'Replaced', unchecked: 'Could not be checked' };
+const WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked', superseded: 'Replaced', unchecked: 'Could not be checked' };
 const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
 
 export default function hireShortlist() {

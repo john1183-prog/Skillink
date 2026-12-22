@@ -3,6 +3,10 @@ import { api } from '../core/api.js';
 import { loadCatalog } from '../core/catalog.js';
 import { band } from '../ui/band.js';
 import { loading } from '../ui/kit.js';
+import { store } from '../core/state.js';
+
+// The last search, kept while the app is open, so that coming back from a profile does not lose it. Tied to the account.
+let kept = null;
 
 export default async function hirePeople() {
   const sheet = h('section', { class: 'sheet' }, loading(3));
@@ -58,6 +62,17 @@ export default async function hirePeople() {
   const setError = (text) => { formError.textContent = text; };
   const setListError = (text) => { listError.textContent = text; };
 
+  const countSkills = () => {
+    const n = selectedSkills().length;
+    skillsSummary.textContent = n ? `Skills chosen: ${n}` : 'Choose skills';
+  };
+  const restore = (f) => {
+    career.value = f.career;
+    identity.value = f.identity;
+    skillChecks.forEach((item) => { item.input.checked = f.skills.includes(item.id); });
+    countSkills();
+  };
+
   skillChecks.forEach((item) => item.input.addEventListener('change', () => {
     const chosen = selectedSkills();
     if (chosen.length > 10) {
@@ -66,8 +81,7 @@ export default async function hirePeople() {
     } else {
       setError('');
     }
-    const n = selectedSkills().length;
-    skillsSummary.textContent = n ? `Skills chosen: ${n}` : 'Choose skills';
+    countSkills();
   }));
 
   const rowFor = (person) => {
@@ -97,6 +111,7 @@ export default async function hirePeople() {
     setListError('');
     if (!append) {
       activeFilters = { career: career.value, skills: selectedSkills(), identity: identity.value };
+      kept = { user: store.get().user?.id, ...activeFilters };
       cursor = null;
       results.replaceChildren();
       moreWrap.replaceChildren();
@@ -152,6 +167,7 @@ export default async function hirePeople() {
     results,
     listError,
     moreWrap);
+  if (kept && kept.user === store.get().user?.id) restore(kept);
   search(false); // someone who opens this screen sees people at once; the filters narrow them
   return { el: root, title: 'Find people' };
 }
