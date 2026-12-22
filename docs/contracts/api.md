@@ -330,7 +330,7 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: none
 
-Response: 200 { keys: [{ kid, kty, crv, alg: "EdDSA", use, x, createdAt, retiredAt? }] }. Public keys only, retired ones included. Public; caches may keep it for 5 minutes.
+Response: 200 { keys: [{ kid, kty, crv, alg: "EdDSA", use, x, createdAt, retiredAt? }] }. Public keys only, retired ones included; a compromised key is left out. Public; caches may keep it for 5 minutes.
 
 Errors: only the common ones
 

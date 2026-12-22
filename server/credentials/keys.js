@@ -2,6 +2,7 @@
 // A new key retires the old one at start, so exactly one key signs at a time and a leaked old key cannot sign anything new.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { audit } from '../lib/audit.js';
 import { generateSigningKey, loadSigner, publicKeySet } from '../lib/jws.js';
 
 const open = (raw) => {
@@ -41,12 +42,23 @@ export function registerKey({ db, now }, { signer, publicJwk }) {
 }
 
 export const keyRows = ({ db }) => db.prepare('SELECT * FROM signing_keys ORDER BY created_at, key_id').all();
-export const keySet = (ctx) => publicKeySet(keyRows(ctx));
+// A compromised key is left out of both the set we verify with and the public document, so nothing it signed verifies.
+const trustedRows = (ctx) => keyRows(ctx).filter((r) => r.compromised_at === null);
+export const keySet = (ctx) => publicKeySet(trustedRows(ctx));
 
-// /.well-known/skillink-keys.json: public keys only, retired ones included, with the window each may vouch for.
+// Marks a leaked key. It is retired too, so the server refuses to start with it. Current badges are signed again by
+// reissueCompromised once the server holds a new key. There is deliberately no way back.
+export function markCompromised(ctx, keyId) {
+  const t = ctx.now();
+  const r = ctx.db.prepare('UPDATE signing_keys SET compromised_at = ?, retired_at = COALESCE(retired_at, ?) WHERE key_id = ? AND compromised_at IS NULL').run(t, t, keyId);
+  if (!r.changes) throw new Error('No such key, or it is already marked.');
+  audit(ctx, { actorId: null, actorRole: 'system', action: 'key.compromised', subjectType: 'signing_key', subjectId: keyId });
+}
+
+// /.well-known/skillink-keys.json: public keys only, retired ones included (a compromised one is not), with the window each may vouch for.
 export function keysDocument(ctx) {
   return {
-    keys: keyRows(ctx).map((r) => ({
+    keys: trustedRows(ctx).map((r) => ({
       kid: r.key_id, kty: 'OKP', crv: 'Ed25519', alg: 'EdDSA', use: 'sig', x: JSON.parse(r.public_key).x,
       createdAt: r.created_at, ...(r.retired_at !== null ? { retiredAt: r.retired_at } : {}),
     })),

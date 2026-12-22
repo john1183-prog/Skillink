@@ -199,7 +199,7 @@ CREATE TABLE signing_keys (
   public_key TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   retired_at INTEGER                  -- a retired key stays, so old badges still verify
-)
+, compromised_at INTEGER)
 ```
 
 ```sql

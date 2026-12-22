@@ -17,7 +17,7 @@ The builder decides and acts. **TODO** name one backup person who can reach the 
 4. Decide the level. Tell the backup person.
 
 ## Containment by case
-- **Signing key exposed:** retire the key (`signing_keys.retired_at`), publish a new key at `/.well-known/skillink-keys.json`, stop issuing, and decide which badges to re-issue. A retired key still verifies old badges, so list the badges that must be revoked on the status list instead.
+- **Signing key exposed:** (1) `node scripts/key-compromised.js` lists the keys; run it again with the key id and `--yes`. From that moment nothing the key signed verifies, so badges show as "could not be checked". (2) Make a new key with `node scripts/make-signing-key.js`, put it in `SKILLINK_SIGNING_KEY` and restart. At start the server signs every unended badge again with the new key; ids, links and dates stay the same, and withdrawn badges stay withdrawn. (3) Tell holders that a saved copy of the old badge file no longer verifies and to download it again. This assumes only the key leaked; if the database may have been changed too, restore a clean backup first.
 - **Server secret (session signing) exposed:** rotate `SERVER_SECRET`, delete all sessions, and ask everyone to sign in again.
 - **Database or backup read by someone else:** take the server off the network, rotate every secret, restore from a clean backup to a new server, and treat every email and password hash as exposed. Passwords are scrypt hashes; still ask password users to set a new one.
 - **A staff account misused:** disable it, read the audit log for that actor, revoke what it approved, and re-review the questions and employers it touched.
@@ -31,6 +31,9 @@ The builder decides and acts. **TODO** name one backup person who can reach the 
 
 ## After
 Within five working days write what happened, why, what changed, and add each follow-up to the backlog (section 15 of the design lock). Add a failing test for any bug that caused it.
+
+## Planned key change
+Make a new key, put it in `SKILLINK_SIGNING_KEY` and restart. The old key is retired automatically and its badges keep verifying. Do not use the compromised-key script for this.
 
 ## Rehearsal
 Once before the pilot: pretend the signing key leaked, follow this page, and time each step. Record the result in the design lock (section 16).
