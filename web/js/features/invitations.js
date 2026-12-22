@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api, apiMessage } from '../core/api.js';
+import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { loading, offlineBox } from '../ui/kit.js';
 import { dateOf } from '../shared/badges.js';
@@ -49,7 +49,7 @@ export default function invitations() {
         const r = await api('/api/v1/invites/' + encodeURIComponent(item.id) + '/' + how, { method: 'POST' });
         if (dead) return;
         all.forEach((b) => { b.disabled = false; });
-        if (!r.ok) { error.textContent = apiMessage(r, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.'); return; }
+        if (!r.ok) { error.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'That did not work. Try again.'; return; }
         item.state = how === 'block' ? 'blocked' : 'declined';
         confirm = false;
         drawActions();
@@ -79,7 +79,7 @@ export default function invitations() {
       const r = await api('/api/v1/me/invites?cursor=' + encodeURIComponent(next));
       if (dead) return;
       busyMore = false; more.disabled = false; more.textContent = 'Show more';
-      if (!r.ok) { moreError.textContent = apiMessage(r, 'You seem to be offline. Connect and try again.', 'Could not load more invitations.'); return; }
+      if (!r.ok) { moreError.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'Could not load more invitations.'; return; }
       const had = items.length;
       items.push(...r.data.items); next = r.data.next; paint();
       sheet.querySelectorAll('article [role=status]')[had]?.focus(); // the button is gone or redrawn: carry on from the first new one
@@ -95,7 +95,7 @@ export default function invitations() {
     const r = await api('/api/v1/me/invites');
     if (dead) return;
     if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Invitations'), offlineBox('Your invitations are not kept on this phone.', 'Connect to the internet to see them.'));
-    if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Invitations'), h('p', { class: 'err', role: 'alert' }, apiMessage(r, 'You seem to be offline. Connect and try again.', 'Your invitations did not load.')));
+    if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Invitations'), h('p', { class: 'err', role: 'alert' }, r.data?.error?.message || 'Your invitations did not load.'));
     items = r.data.items; next = r.data.next; paint();
   }
 
