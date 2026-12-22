@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api } from '../core/api.js';
+import { api, apiMessage } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { loading, offlineBox, stateTag } from '../ui/kit.js';
 import { dateOf, identityLabel } from '../shared/badges.js';
@@ -24,7 +24,7 @@ export default function hirePeopleProfile({ params }) {
       h('h1', null, 'Person not found'),
       h('p', { class: 'muted' }, 'We could not find that person. They may have stopped sharing, or the link may be old.'),
       links());
-    const msg = r.data?.error?.message || 'That did not work. Try again.';
+    const msg = apiMessage(r, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.');
     sheet.replaceChildren(h('h1', null, 'Person'), h('p', { class: 'err', role: 'alert' }, msg),
       ...(code === 'view_limit' || code === 'employer_not_approved' || r.status === 403 || r.status === 429
         ? [h('a', { class: 'btn ghost', href: '/hire' }, 'Recruiter workspace')] : []),
@@ -45,7 +45,7 @@ export default function hirePeopleProfile({ params }) {
       const result = await api('/api/v1/shortlist/' + encodeURIComponent(candidate.handle), { method: next ? 'PUT' : 'DELETE' });
       if (dead) return;
       button.disabled = false;
-      if (!result.ok) { err.textContent = result.status === 0 ? 'You seem to be offline. Connect and try again.' : result.data?.error?.message || 'That did not work. Try again.'; return; }
+      if (!result.ok) { err.textContent = apiMessage(result, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.'); return; }
       saved = next;
       button.textContent = saved ? 'Remove from shortlist' : 'Add to shortlist';
     });
@@ -86,7 +86,7 @@ export default function hirePeopleProfile({ params }) {
             const result = await api('/api/v1/candidates/' + encodeURIComponent(candidate.handle) + '/invite', { method: 'POST', body });
             if (dead) return;
             if (!result.ok) {
-              alert.textContent = result.status === 0 ? 'You seem to be offline. Connect and try again.' : result.data?.error?.message || 'That did not work. Try again.';
+              alert.textContent = apiMessage(result, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.');
               send.disabled = cancel.disabled = false;
               return;
             }
