@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api, apiMessage } from '../core/api.js';
+import { api } from '../core/api.js';
 import { loadCatalog } from '../core/catalog.js';
 import { band } from '../ui/band.js';
 import { loading } from '../ui/kit.js';
@@ -132,8 +132,11 @@ export default async function hirePeople() {
     if (!r.ok) {
       resultStatus.textContent = '';
       const code = r.data?.error?.code;
-      setListError(apiMessage(r, 'You seem to be offline. Connect and try again.', 'We could not search for people. Try again.'));
-      if (code === 'employer_not_approved') listError.append(' ', h('a', { class: 'inline', href: '/hire' }, 'See where your approval stands'));
+      if (r.status === 0) setListError('You seem to be offline. Connect and try again.');
+      else {
+        setListError(r.data?.error?.message || 'We could not search for people. Try again.');
+        if (code === 'employer_not_approved') listError.append(' ', h('a', { class: 'inline', href: '/hire' }, 'See where your approval stands'));
+      }
       return;
     }
     const items = r.data.items || [];
