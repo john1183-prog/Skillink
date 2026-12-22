@@ -492,9 +492,45 @@ Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership:
 
 Request: `?limit, cursor`
 
-Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expiresAt }], next }. Open listings only, newest first. A listing that asks for a skill no longer in the catalogue is left out, so a page can hold fewer than `limit`: follow `next`. Matching against the passport happens on the phone.
+Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expiresAt, postedBy: "employer" | "skillink" }], next }. Open listings only, and an employer’s only while it is approved, newest first. A listing that asks for a skill no longer in the catalogue is left out, so a page can hold fewer than `limit`: follow `next`. Matching against the passport happens on the phone.
 
 Errors: `bad_cursor 400`
+
+### GET /api/v1/employer/jobs
+Who: approved (approved). Ownership: employer. Built.
+
+Request: none
+
+Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, listedAt, expiresAt, live }] }. This employer’s own, newest first, 100 at most.
+
+Errors: only the common ones
+
+### POST /api/v1/employer/jobs
+Who: approved (approved). Ownership: employer. Built.
+
+Request: `{ title, applyUrl, requiredSkillIds (1 to 10 catalogue skills), expiresAt }, checked as for staff. The company is the employer’s own name.`
+
+Response: 201 { job }. 20 open listings and 10 new ones a day at most.
+
+Errors: `bad_job 400`, `job_limit 429`
+
+### PATCH /api/v1/employer/jobs/:id
+Who: approved (approved). Ownership: employer. Built.
+
+Request: `{ title?, applyUrl?, requiredSkillIds?, expiresAt? }`
+
+Response: 200 { job }
+
+Errors: `bad_job 400`, `not_found 404`, `job_expired 409`
+
+### POST /api/v1/employer/jobs/:id/expire
+Who: approved (approved). Ownership: employer. Built.
+
+Request: none
+
+Response: 200 { ok }. Safe to repeat.
+
+Errors: `not_found 404`
 
 ### POST /api/v1/employer
 Who: recruiter (recruiter, approved). Ownership: self. Built.

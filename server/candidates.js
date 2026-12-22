@@ -21,7 +21,7 @@ const badQuery = (m) => new HttpError(400, 'bad_query', m);
 export function approvedEmployer(db, user) {
   const e = db.prepare('SELECT * FROM employers WHERE owner_id = ?').get(user.id);
   if (!e) throw new HttpError(403, 'employer_not_approved', 'Join as an employer first. You can search once we have approved you.');
-  if (e.state !== 'approved') throw new HttpError(403, 'employer_not_approved', 'Your employer has not been approved yet, so you cannot search for people. Your status page says where it stands.');
+  if (e.state !== 'approved') throw new HttpError(403, 'employer_not_approved', 'Your employer has not been approved yet, so you cannot search for people or post jobs. Your status page says where it stands.');
   return e;
 }
 

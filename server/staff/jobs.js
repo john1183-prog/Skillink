@@ -1,11 +1,13 @@
-// Curated opportunities entered by an administrator (chat 10, E109). Every field is checked here, and the apply address has
-// to be a plain https address, because students are sent to it by a link.
+// Opportunities, entered by an administrator (chat 10, E109) or posted by an approved employer (E133). Every field is checked
+// here, and the apply address has to be a plain https address, because students are sent to it by a link.
+// `employer` is set for a recruiter: they reach only their own listings, under their own company name, within limits.
 import { randomBytes } from 'node:crypto';
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { loadContent } from '../content/load.js';
 
 export const JOB_LIMITS = { title: [3, 120], company: [2, 80], url: 500, skills: 10, maxDays: 180, minMs: 60 * 60 * 1000 };
+export const EMPLOYER_JOB_LIMITS = { open: 20, perDay: 10 };
 const DAY = 86_400_000;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200e\u200f]/;
 const bad = (m) => new HttpError(400, 'bad_job', m);
@@ -49,31 +51,49 @@ export function listJobs({ db, now }, { state = 'all', limit = 50 } = {}) {
   return { items: db.prepare(`SELECT * FROM jobs ${where} ORDER BY listed_at DESC, id LIMIT ?`).all(t, Math.min(Math.max(Number.parseInt(limit, 10) || 50, 1), 100)).map((j) => view(j, t)) };
 }
 
-export function createJob(ctx, actor, body) {
+export function listEmployerJobs({ db, now }, employer) {
+  const t = now();
+  return { items: db.prepare('SELECT * FROM jobs WHERE employer_id = ? ORDER BY listed_at DESC, id LIMIT 100').all(employer.id).map((j) => view(j, t)) };
+}
+
+export function createJob(ctx, actor, body, employer = null) {
   const { db, now } = ctx;
   const b = body && typeof body === 'object' ? body : {};
   const t = now();
-  const row = { title: oneLine(b.title, JOB_LIMITS.title, 'The title'), company: oneLine(b.company, JOB_LIMITS.company, 'The company'), apply_url: address(b.applyUrl), required: skills(b.requiredSkillIds), expires: expiry(b.expiresAt, t, 0) };
+  const row = { title: oneLine(b.title, JOB_LIMITS.title, 'The title'), company: employer ? employer.name : oneLine(b.company, JOB_LIMITS.company, 'The company'), apply_url: address(b.applyUrl), required: skills(b.requiredSkillIds), expires: expiry(b.expiresAt, t, 0) };
   const id = randomBytes(12).toString('base64url');
   db.exec('BEGIN IMMEDIATE');
   try {
-    db.prepare('INSERT INTO jobs (id, title, company, apply_url, required_skill_ids, listed_at, expires_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, row.title, row.company, row.apply_url, JSON.stringify(row.required), t, row.expires, actor.id);
+    if (employer) {
+      const n = db.prepare('SELECT COALESCE(SUM(expires_at > MAX(listed_at + 1, ?)), 0) open, COALESCE(SUM(listed_at > ?), 0) today FROM jobs WHERE employer_id = ?').get(t, t - DAY, employer.id);
+      if (n.open >= EMPLOYER_JOB_LIMITS.open) throw new HttpError(429, 'job_limit', `You can have ${EMPLOYER_JOB_LIMITS.open} open listings. End one to add another.`);
+      if (n.today >= EMPLOYER_JOB_LIMITS.perDay) throw new HttpError(429, 'job_limit', `You can add ${EMPLOYER_JOB_LIMITS.perDay} listings a day. Try again tomorrow.`);
+    }
+    db.prepare('INSERT INTO jobs (id, title, company, apply_url, required_skill_ids, listed_at, expires_at, created_by, employer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, row.title, row.company, row.apply_url, JSON.stringify(row.required), t, row.expires, actor.id, employer?.id ?? null);
     audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'job.created', subjectType: 'job', subjectId: id });
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
   return { job: view(db.prepare('SELECT * FROM jobs WHERE id = ?').get(id), t) };
 }
 
-export function patchJob(ctx, actor, id, body) {
+// An employer's lookup is limited to its own rows, so another's id answers like one that does not exist.
+const find = (db, id, employer) => {
+  const key = typeof id === 'string' ? id : '';
+  const j = employer ? db.prepare('SELECT * FROM jobs WHERE id = ? AND employer_id = ?').get(key, employer.id) : db.prepare('SELECT * FROM jobs WHERE id = ?').get(key);
+  if (!j) throw new HttpError(404, 'not_found', 'No such listing.');
+  return j;
+};
+
+export function patchJob(ctx, actor, id, body, employer = null) {
   const { db, now } = ctx;
   const b = body && typeof body === 'object' ? body : {};
   const fields = ['title', 'company', 'applyUrl', 'requiredSkillIds', 'expiresAt'].filter((k) => b[k] !== undefined);
+  if (employer && fields.includes('company')) throw bad('The company name comes from your employer account.');
   if (!fields.length) throw bad('Change at least one field.');
   const t = now();
   db.exec('BEGIN IMMEDIATE');
   try {
-    const j = db.prepare('SELECT * FROM jobs WHERE id = ?').get(typeof id === 'string' ? id : '');
-    if (!j) throw new HttpError(404, 'not_found', 'No such listing.');
+    const j = find(db, id, employer);
     if (ended(j, t)) throw new HttpError(409, 'job_expired', 'This listing has ended. Add it again as a new listing.');
     const next = {
       title: fields.includes('title') ? oneLine(b.title, JOB_LIMITS.title, 'The title') : j.title,
@@ -90,13 +110,12 @@ export function patchJob(ctx, actor, id, body) {
 }
 
 // Ending a listing is safe to repeat: the second tap changes nothing and writes no second audit row.
-export function expireJob(ctx, actor, id) {
+export function expireJob(ctx, actor, id, employer = null) {
   const { db, now } = ctx;
   const t = now();
   db.exec('BEGIN IMMEDIATE');
   try {
-    const j = db.prepare('SELECT * FROM jobs WHERE id = ?').get(typeof id === 'string' ? id : '');
-    if (!j) throw new HttpError(404, 'not_found', 'No such listing.');
+    const j = find(db, id, employer);
     if (!ended(j, t)) {
       db.prepare('UPDATE jobs SET expires_at = ? WHERE id = ?').run(Math.max(j.listed_at + 1, t), j.id);
       audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'job.expired', subjectType: 'job', subjectId: j.id });

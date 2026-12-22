@@ -60,7 +60,7 @@ export const PRIVACY = {
 <li><strong>Your choices:</strong> whether recruiters can find you, which badges they may see, extra exam time, and the employers you have blocked.</li>
 <li><strong>Who looked:</strong> the name of an approved employer that opened your profile, and the date. Invitations you receive.</li>
 <li><strong>Reports you send</strong> about a question, a result, a listing or a recruiter.</li>
-<li><strong>Recruiters:</strong> the employer name, website, what you are hiring for, your role, and a company registration number if you give one.</li>
+<li><strong>Recruiters:</strong> the employer name, website, what you are hiring for, your role, a company registration number if you give one, and the job listings you post.</li>
 <li><strong>Devices:</strong> the browser name text of each device you are signed in on, so you can sign one out.</li>
 </ul>
 <p>We do not collect phone numbers, home addresses, government ids or photographs, and nothing that follows you from site to site. Our usage numbers are counts by day, event and browser family, with no account or cookie.</p>

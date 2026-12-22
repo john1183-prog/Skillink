@@ -17,7 +17,7 @@ import { createShare, listShares, revokeShare } from './credentials/shares.js';
 import { blockEmployer, getVisibility, listViews, putVisibility, unblockEmployer } from './credentials/visibility.js';
 import { listQueue, decideQueue } from './staff/queue.js';
 import { decideEmployer, listEmployers } from './staff/employers.js';
-import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
+import { createJob, expireJob, listEmployerJobs, listJobs, patchJob } from './staff/jobs.js';
 import { listOpenJobs } from './opportunities.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
@@ -461,6 +461,16 @@ export function createApi({ ctx, config, mailer, limiter }) {
     },
     keysGet: ({ res }) => sendJson(res, 200, keysDocument(ctx), PUBLIC_DOC),
     jobsList: ({ res, url }) => sendJson(res, 200, listOpenJobs(ctx, Object.fromEntries(url.searchParams))),
+    employerJobsList: ({ res, session }) => sendJson(res, 200, listEmployerJobs(ctx, approved(session))),
+    async employerJobCreate({ req, res, session }) {
+      const employer = approved(session);
+      sendJson(res, 201, createJob(ctx, session.user, await readJson(req, 4096), employer));
+    },
+    async employerJobPatch({ req, res, params, session }) {
+      const employer = approved(session);
+      sendJson(res, 200, patchJob(ctx, session.user, params.id, await readJson(req, 4096), employer));
+    },
+    employerJobExpire: ({ res, params, session }) => { const employer = approved(session); sendJson(res, 200, expireJob(ctx, session.user, params.id, employer)); },
 
     // ---- Staff tools (chat 10). Every one needs a session started at the staff door; administrators only where the contract says so. ----
     staffQueue({ res, url, session }) {
@@ -589,6 +599,10 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/staff/audit.csv', handlers.staffAuditCsv],
     ['POST', '/api/v1/reports', handlers.reportCreate],
     ['GET', '/api/v1/jobs', handlers.jobsList],
+    ['GET', '/api/v1/employer/jobs', handlers.employerJobsList],
+    ['POST', '/api/v1/employer/jobs', handlers.employerJobCreate],
+    ['PATCH', '/api/v1/employer/jobs/:id', handlers.employerJobPatch],
+    ['POST', '/api/v1/employer/jobs/:id/expire', handlers.employerJobExpire],
     ['GET', '/api/v1/me/export', handlers.meExport],
     ['GET', '/api/v1/skills/:skillId/eligibility', handlers.examEligibility],
     ['POST', '/api/v1/attempts', handlers.attemptStart],

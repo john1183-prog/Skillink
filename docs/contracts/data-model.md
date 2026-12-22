@@ -299,7 +299,7 @@ CREATE TABLE jobs (
   required_skill_ids TEXT NOT NULL DEFAULT '[]',
   listed_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
-  created_by TEXT NOT NULL,
+  created_by TEXT NOT NULL, employer_id TEXT REFERENCES employers(id) ON DELETE CASCADE,
   CHECK (expires_at > listed_at)
 )
 ```
@@ -425,6 +425,7 @@ CREATE INDEX holds_attempt ON holds(attempt_id)
 CREATE UNIQUE INDEX badges_one_per_attempt ON badges(attempt_id)
 CREATE INDEX badge_log_position ON badge_log(badge_seq)
 CREATE INDEX recruiter_checks_by_recruiter ON recruiter_checks(recruiter_id, at DESC, id DESC)
+CREATE INDEX jobs_employer ON jobs(employer_id, listed_at)
 ```
 
 ## Triggers
