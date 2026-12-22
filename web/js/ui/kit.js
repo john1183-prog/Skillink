@@ -13,9 +13,11 @@ const ICON = {
   not_started: '<circle cx="12" cy="12" r="10" fill="none" stroke="#5b6475" stroke-width="2.4" stroke-dasharray="2 4"/>',
 };
 export const STATE_LABEL = { not_started: 'Not started', practising: 'Practising', ready: 'Ready for the exam', verified: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked' };
+export const BADGE_WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked', superseded: 'Replaced', unchecked: 'Could not be checked' };
+export const BADGE_TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
 
 // The icon shape differs for every state, so colour is never the only signal.
-export const stateTag = (state) => h('span', { class: 'state ' + state }, svg(ICON[state] ?? ICON.not_started), STATE_LABEL[state] ?? 'Not started');
+export const stateTag = (state, label = STATE_LABEL[state] ?? 'Not started') => h('span', { class: 'state ' + state }, svg(ICON[state] ?? ICON.not_started), label);
 
 // The four states of a screen: loading, empty, error, offline. Each says what happened and what to do next.
 export const loading = (lines = 3) => h('div', { class: 'state-box', role: 'status', 'aria-label': 'Loading' }, Array.from({ length: lines }, () => h('div', { class: 'skeleton' })));
