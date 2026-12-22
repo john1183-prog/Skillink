@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api } from '../core/api.js';
+import { api, apiMessage } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { loadCatalog } from '../core/catalog.js';
 import { loading, offlineBox, stateTag } from '../ui/kit.js';
@@ -26,7 +26,7 @@ export default function hireShortlist() {
         const r = await api('/api/v1/shortlist/' + encodeURIComponent(person.handle), { method: 'DELETE' });
         if (dead) return;
         remove.disabled = false;
-        if (!r.ok) { err.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'That did not work. Try again.'; return; }
+        if (!r.ok) { err.textContent = apiMessage(r, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.'); return; }
         const at = items.indexOf(person);
         if (at !== -1) items.splice(at, 1);
         paint(items);
@@ -56,7 +56,7 @@ export default function hireShortlist() {
     const [r, cat] = await Promise.all([api('/api/v1/shortlist'), loadCatalog().catch(() => ({}))]);
     if (dead) return;
     if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Your shortlist'), offlineBox('Your shortlist is not kept on this phone.', 'Connect to the internet to see it.'));
-    if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Your shortlist'), h('p', { class: 'err', role: 'alert' }, r.data?.error?.message || 'Your shortlist did not load.'),
+    if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Your shortlist'), h('p', { class: 'err', role: 'alert' }, apiMessage(r, 'You seem to be offline. Connect and try again.', 'Your shortlist did not load.')),
       r.data?.error?.code === 'employer_not_approved' ? h('a', { class: 'btn', href: '/hire' }, 'See where your approval stands') : '');
     names = Object.fromEntries((cat.catalog?.skills ?? []).map((s) => [s.id, s.name]));
     paint(r.data.items);
