@@ -1,13 +1,11 @@
 import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
-import { loading, offlineBox, stateTag } from '../ui/kit.js';
+import { BADGE_TAG, loading, offlineBox, stateTag } from '../ui/kit.js';
 import { dateOf, identityLabel } from '../shared/badges.js';
 
-const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
-
 // The app's own words for a state (the same as on the passport and the shortlist); the server's for any it has no look for.
-const tagFor = (b) => TAG[b.status] ? stateTag(TAG[b.status]) : h('span', { class: 'tag mute' }, b.word);
+const tagFor = (b) => BADGE_TAG[b.status] ? stateTag(BADGE_TAG[b.status]) : h('span', { class: 'tag mute' }, b.word);
 
 export default function hirePeopleProfile({ params }) {
   const sheet = h('section', { class: 'sheet' }, loading());
