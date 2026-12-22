@@ -22,7 +22,7 @@ const chips = (extra = []) => {
 
 // ---- Home, new visitor ----
 function newVisitor(s) {
-  const c = chips([h('a', { class: 'chip', href: '/settings' }, 'Settings')]);
+  const c = chips([h('a', { class: 'chip', href: '/jobs' }, 'Opportunities'), h('a', { class: 'chip', href: '/settings' }, 'Settings')]);
   const install = h('button', { class: 'btn ghost', onclick: () => promptInstall() }, 'Install app');
   const off = store.subscribe((st) => { install.hidden = !st.canInstall; });
   install.hidden = !store.get().canInstall;
