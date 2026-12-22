@@ -2,11 +2,9 @@
 import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
-import { errorBox, loading, offlineBox, stateBox, stateTag } from '../ui/kit.js';
+import { BADGE_TAG, errorBox, loading, offlineBox, stateBox, stateTag } from '../ui/kit.js';
 import { loadCatalog } from '../core/catalog.js';
 import { dateOf, howVerified, sharable, standing } from '../shared/badges.js';
-
-const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
 
 export default function badge({ params }) {
   const sheet = h('section', { class: 'sheet' }, loading());
@@ -26,7 +24,7 @@ export default function badge({ params }) {
     const renew = ['expiring', 'expired', 'revoked'].includes(b.status);
     sheet.replaceChildren(
       h('h2', { class: 'sub' }, name),
-      TAG[b.status] ? stateTag(TAG[b.status]) : h('span', { class: 'tag mute' }, 'Replaced'),
+      BADGE_TAG[b.status] ? stateTag(BADGE_TAG[b.status]) : h('span', { class: 'tag mute' }, 'Replaced'),
       h('p', { class: 'fact' }, h('b', null, 'How it was verified. '), howVerified(b)),
       h('p', { class: 'fact' }, h('b', null, 'Passed on '), dateOf(b.issuedAt), h('b', null, '. Question bank version '), String(b.bankVersion)),
       h('p', null, standing(b)),

@@ -18,7 +18,8 @@ test('recruiter person profile is routed and uses the profile and shortlist endp
 test('a profile uses the app’s words and coming back keeps the search', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (f) => readFileSync(new URL('../web/js/features/' + f, import.meta.url), 'utf8');
-  assert.match(read('hire-shortlist.js'), /revoked: 'Revoked'/);
+  assert.match(readFileSync(new URL('../web/js/ui/kit.js', import.meta.url), 'utf8'), /revoked: 'Revoked'/);
+  assert.match(read('hire-shortlist.js'), /BADGE_WORD/);
   assert.match(read('hire-people.js'), /if \(kept && kept\.user === store\.get\(\)\.user\?\.id\) restore\(kept\);/);
   assert.doesNotMatch(read('hire-people-profile.js'), /will be kept|Connect and try again\.'\), links/);
 });

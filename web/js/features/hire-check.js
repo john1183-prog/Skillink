@@ -1,19 +1,17 @@
 import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
-import { stateTag } from '../ui/kit.js';
+import { BADGE_TAG, stateTag } from '../ui/kit.js';
 import { dateOf } from '../shared/badges.js';
 
 // Check a passport (chat 11): paste a link or a badge code, see what the public page shows, keep a short list of recent checks.
 // The words come from the server, which asks the same checks as the public page, so this screen never says more or less than it does.
-const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
-
 const card = (p) => h('section', { class: 'result' },
   h('h2', null, p.name || 'Name not given'),
   h('p', { role: 'status' }, p.verdict),
   h('div', { class: 'rows' }, ...p.badges.map((b) => h('div', { class: 'row' },
     h('div', { class: 'grow' }, h('div', { class: 'name' }, b.skill), h('div', { class: 'muted' }, b.how), h('div', { class: 'muted' }, b.detail)),
-    TAG[b.state] ? stateTag(TAG[b.state]) : h('span', { class: 'tag mute' }, b.word)))),
+    BADGE_TAG[b.state] ? stateTag(BADGE_TAG[b.state]) : h('span', { class: 'tag mute' }, b.word)))),
   ...p.notes.map((n) => h('p', { class: 'muted' }, n)),
   h('p', null, h('a', { class: 'inline', href: '/verify/limits' }, 'Honest limits')));
 
