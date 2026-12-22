@@ -71,3 +71,10 @@ Matched its brief; the report was accurate (run 124, after one rerun of the exam
 - A revoked badge's word was printed twice. The line under the skill now only carries a date.
 - "Back to search" lost the filters. The search screen keeps its last filters while the app is open.
 - The shortlist (T10) said "Withdrawn" where the rest of the app says "Revoked". That was missed when T10 was reviewed.
+
+# Review notes, T11 (22 Dec 2026)
+
+CI run 132 was green; reviewed while the PR was still a draft. Fixed in review:
+- **The screen read `candidate.invited`; the server sends `invited` beside `candidate`.** So someone already invited was offered the button again. Take a response's shape from `server/contract.js`, not from a sentence in a brief.
+- Cancel stayed usable while the invitation was being sent, so it could hide one that arrived.
+- Cancel and success left the keyboard nowhere. Two main buttons competed: the shortlist button is now the quiet one.

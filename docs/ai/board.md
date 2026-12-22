@@ -16,7 +16,7 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T8 | "Find people": the approved recruiter's search screen | chatgpt/t8-find-people | merged | Reviewed: first search on open, approved-employer tabs, errors under the list, focus after Show more. Notes in `reviews/chat11.md`. [PR #10](https://github.com/john1183-prog/Skillink/pull/10). |
 | T9 | One person's profile, with Add to shortlist | chatgpt/t9-person-profile | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #12](https://github.com/john1183-prog/Skillink/pull/12). |
 | T10 | The shortlist screen | chatgpt/t10-shortlist | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #13](https://github.com/john1183-prog/Skillink/pull/13). |
-| T11 | The invite form on a person's profile | chatgpt/t11-invite-form | todo (after T9 has merged) | Brief: `tasks/T11-invite-form.md`. Client only; the server is built. |
+| T11 | The invite form on a person's profile | chatgpt/t11-invite-form | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #18](https://github.com/john1183-prog/Skillink/pull/18). |
 | T12 | The student's Invitations screen | chatgpt/t12-invitations-screen | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #14](https://github.com/john1183-prog/Skillink/pull/14). |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
