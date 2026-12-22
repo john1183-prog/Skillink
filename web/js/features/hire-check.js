@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api } from '../core/api.js';
+import { api, apiMessage } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { stateTag } from '../ui/kit.js';
 import { dateOf } from '../shared/badges.js';
@@ -39,7 +39,7 @@ export default async function hireCheck() {
     const r = await api('/api/v1/employer/checks', { method: 'POST', body: { input: input.value } });
     send.disabled = false;
     if (r.ok) { out.replaceChildren(card(r.data.passport)); recent(); return; }
-    err.textContent = r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data && r.data.error ? r.data.error.message : 'That did not work. Try again.';
+    err.textContent = apiMessage(r, 'You seem to be offline. Connect and try again.', 'That did not work. Try again.');
   });
   recent();
   return { el: h('div', null, band({ slim: true }), h('section', { class: 'sheet' },
