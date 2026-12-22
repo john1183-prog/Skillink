@@ -2,10 +2,7 @@ import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { loadCatalog } from '../core/catalog.js';
-import { loading, offlineBox, stateTag } from '../ui/kit.js';
-
-const WORD = { valid: 'Verified', expiring: 'Expiring soon', expired: 'Expired', revoked: 'Revoked', superseded: 'Replaced', unchecked: 'Could not be checked' };
-const TAG = { valid: 'verified', expiring: 'expiring', expired: 'expired', revoked: 'revoked' };
+import { BADGE_TAG, BADGE_WORD, loading, offlineBox, stateTag } from '../ui/kit.js';
 
 export default function hireShortlist() {
   const sheet = h('section', { class: 'sheet' }, loading());
@@ -35,11 +32,8 @@ export default function hireShortlist() {
         (links[Math.min(at, links.length - 1)] || sheet.querySelector('a.btn'))?.focus();
       });
       const badges = person.badges.map((b) => {
-        const label = (names[b.skillId] || b.skillId) + ' · ' + (WORD[b.status] || WORD.unchecked);
-        if (!TAG[b.status]) return h('span', { class: 'tag mute' }, label);
-        const tag = stateTag(TAG[b.status]);
-        tag.lastChild.textContent = label;
-        return tag;
+        const label = (names[b.skillId] || b.skillId) + ' · ' + (BADGE_WORD[b.status] || BADGE_WORD.unchecked);
+        return BADGE_TAG[b.status] ? stateTag(BADGE_TAG[b.status], label) : h('span', { class: 'tag mute' }, label);
       });
       return h('div', { class: 'link-row' },
         h('div', { class: 'grow' },
