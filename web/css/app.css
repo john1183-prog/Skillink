@@ -401,5 +401,6 @@ ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li
 .invite-message { white-space: pre-line; }
 /* Text other people typed may have no spaces at all: it wraps instead of pushing the screen sideways. */
 .invite, .row .name, .link-row b { overflow-wrap: anywhere; }
+.big-row .grow { overflow-wrap: anywhere; }
 .invite > :empty { margin: 0; }
 .sheet h1 { overflow-wrap: anywhere; }

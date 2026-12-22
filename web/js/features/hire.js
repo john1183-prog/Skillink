@@ -69,6 +69,7 @@ function view(e, reload) {
       shut || e.state === 'needs_info' ? null : h('button', { class: 'btn ghost', type: 'button', onclick: show }, 'Change my details'),
       shut ? h('a', { class: 'btn ghost', href: MAIL }, 'Email us') : null,
       e.state === 'approved' ? h('a', { class: 'btn sun', href: '/hire/people' }, 'Find people') : null,
+      e.state === 'approved' ? h('a', { class: 'btn ghost', href: '/hire/jobs' }, 'Your job listings') : null,
       h('a', { class: 'btn ghost', href: '/help' }, 'Help')),
     slot);
 }

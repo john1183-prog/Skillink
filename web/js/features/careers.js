@@ -73,6 +73,7 @@ export async function detail({ params, navigate }) {
     c.preferred.length ? h('p', { class: 'muted' }, 'Nice to have: ' + c.preferred.map(name).join(', ')) : null,
     career?.id === c.id
       ? h('a', { class: 'btn sun main-sun', href: '/' }, 'This is your career: open your roadmap')
-      : h('button', { class: 'btn sun main-sun', onclick: choose }, 'Choose this career'));
+      : h('button', { class: 'btn sun main-sun', onclick: choose }, 'Choose this career'),
+    h('p', null, h('a', { class: 'crumbs', href: '/insights/market' }, 'Market at a glance')));
   return { el, title: c.name };
 }
