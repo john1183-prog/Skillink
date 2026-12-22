@@ -60,10 +60,49 @@ export default function hirePeopleProfile({ params }) {
       tagFor(b)))
       : [h('p', { class: 'muted' }, 'They are not showing any badges right now.')];
 
+    const invitation = candidate.invited
+      ? h('p', { class: 'muted' }, 'You have invited this person. Wait for their answer.')
+      : (() => {
+        const open = h('button', { class: 'btn sun', type: 'button' }, 'Invite this person');
+        open.addEventListener('click', () => {
+          const role = h('input', { type: 'text', maxlength: '100', required: true });
+          const message = h('textarea', { maxlength: '500' });
+          const replyTo = h('input', { type: 'text', maxlength: '200', required: true, autocomplete: 'off' });
+          const alert = h('p', { class: 'err', role: 'alert' });
+          const send = h('button', { class: 'btn sun', type: 'submit' }, 'Send invitation');
+          const cancel = h('button', { class: 'btn ghost', type: 'button' }, 'Cancel');
+          const form = h('form', null,
+            h('label', { class: 'field' }, 'Role you are offering', role),
+            h('label', { class: 'field' }, 'A short message (optional)', message),
+            h('label', { class: 'field' }, 'Where they can reply: an email address, or a web address starting with https://', replyTo),
+            h('p', { class: 'muted' }, 'Skillink emails them your role, message and reply address. They can say no or block your company, and a no is final.'),
+            alert, send, cancel);
+          cancel.addEventListener('click', () => form.replaceWith(open));
+          form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            send.disabled = true; alert.textContent = '';
+            const body = { roleTitle: role.value, replyTo: replyTo.value };
+            if (message.value.trim()) body.message = message.value.trim();
+            const result = await api('/api/v1/candidates/' + encodeURIComponent(candidate.handle) + '/invite', { method: 'POST', body });
+            if (dead) return;
+            if (!result.ok) {
+              alert.textContent = result.status === 0 ? 'You seem to be offline. Connect and try again.' : result.data?.error?.message || 'That did not work. Try again.';
+              send.disabled = false;
+              return;
+            }
+            form.replaceWith(h('p', { class: 'muted' }, 'Invitation sent. They can answer you at the address you gave, or say no in Skillink.'));
+          });
+          open.replaceWith(form);
+          role.focus();
+        });
+        return open;
+      })();
+
     sheet.replaceChildren(
       h('h1', null, candidate.name || 'Name not given'),
       h('p', { class: 'muted' }, identityLabel(candidate.identityLevel)),
       h('div', { class: 'rows' }, ...badges),
+      invitation,
       h('p', { class: 'muted' }, 'The person can see that your company looked, by its name and the date. They never see your name or email.'),
       err, h('div', { class: 'actions' }, button), links());
   }
