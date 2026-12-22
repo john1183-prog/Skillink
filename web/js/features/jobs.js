@@ -35,7 +35,7 @@ function row(job, c) {
 export default async function jobs() {
   const sheet = h('section', { class: 'sheet' }, h('h1', null, 'Opportunities'), loading());
   const el = h('div', null, band({ slim: true }), sheet);
-  let dead = false, next = null, busy = false, items = [], selected = 'all', loadError = '';
+  let dead = false, next = null, busy = false, items = [], selected = 'all', loadError = null;
   const c = await context();
   if (dead) return { el, title: 'Opportunities' };
   if (!c) { sheet.replaceChildren(h('h1', null, 'Opportunities'), stateBox('offline', 'Jobs need a connection', 'Connect to load the skills and open listings.')); return { el, title: 'Opportunities' }; }
@@ -51,8 +51,8 @@ export default async function jobs() {
       h('p', { class: 'muted' }, 'Skillink has not checked these offers. Never pay money to get a job.'),
       h('div', { class: 'actions' }, invites),
       h('label', { class: 'field' }, 'Career', filter),
-      shown.length ? h('div', { class: 'rows' }, shown.map((j) => row(j, c))) : h('p', { class: 'muted' }, 'No open jobs match this career yet.'),
-      loadError ? h('p', { class: 'err', role: 'alert' }, loadError) : null);
+      !items.length && loadError ? stateBox(loadError.status === 0 ? 'offline' : 'error', loadError.status === 0 ? 'You are offline' : 'Jobs could not be loaded', error(loadError), h('button', { class: 'btn ghost', type: 'button', onclick: more }, 'Try again')) : shown.length ? h('div', { class: 'rows' }, shown.map((j) => row(j, c))) : h('p', { class: 'muted' }, 'No open jobs match this career yet.'),
+      loadError && items.length ? h('p', { class: 'err', role: 'alert' }, error(loadError)) : null);
     filter.replaceChildren(h('option', { value: 'all' }, 'All careers'), ...c.catalog.careers.filter((career) => items.some((j) => careerFor(j, c).some((x) => x.id === career.id))).map((career) => h('option', { value: career.id }, career.name)));
     filter.value = selected;
     if (next) sheet.append(h('button', { class: 'btn ghost', type: 'button', disabled: busy, onclick: more }, busy ? 'Loading…' : 'Show more'));
@@ -64,8 +64,8 @@ export default async function jobs() {
     const r = await api('/api/v1/jobs?limit=50' + (next ? '&cursor=' + encodeURIComponent(next) : ''));
     busy = false;
     if (dead) return;
-    if (!r.ok) { loadError = error(r); paint(); return; }
-    loadError = '';
+    if (!r.ok) { loadError = r; paint(); return; }
+    loadError = null;
     items.push(...r.data.items); next = r.data.next; paint();
   }
   await more();
