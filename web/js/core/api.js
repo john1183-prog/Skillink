@@ -14,6 +14,3 @@ export async function api(path, { method = 'GET', body } = {}) {
     return { ok: false, status: 0, data: null };
   }
 }
-
-// Keep each screen's own offline and fallback wording while sharing the server-message lookup.
-export const apiMessage = (r, offline, fallback) => r.status === 0 ? offline : r.data?.error?.message || fallback;
