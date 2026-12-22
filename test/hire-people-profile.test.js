@@ -22,3 +22,19 @@ test('a profile uses the app’s words and coming back keeps the search', async 
   assert.match(read('hire-people.js'), /if \(kept && kept\.user === store\.get\(\)\.user\?\.id\) restore\(kept\);/);
   assert.doesNotMatch(read('hire-people-profile.js'), /will be kept|Connect and try again\.'\), links/);
 });
+
+test('profile invitation form uses the built endpoint and bounded fields', () => {
+  assert.match(profile, /\/api\/v1\/candidates\/' \+ encodeURIComponent\(candidate\.handle\) \+ '\/invite/);
+  assert.match(profile, /maxlength: '100'/);
+  assert.match(profile, /maxlength: '500'/);
+  assert.match(profile, /maxlength: '200'/);
+  assert.match(profile, /Cancel/);
+  assert.match(profile, /if \(message\.value\.trim\(\)\) body\.message/);
+  assert.match(profile, /Invitation sent/);
+  assert.doesNotMatch(profile, /innerHTML|insertAdjacentHTML|outerHTML/);
+});
+
+test('the screen reads "invited" where the server puts it, beside the candidate', () => {
+  assert.match(profile, /const \{ candidate, shortlisted, invited \} = r\.data;/);
+  assert.doesNotMatch(profile, /candidate\.invited/);
+});
