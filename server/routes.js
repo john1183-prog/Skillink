@@ -18,6 +18,7 @@ import { blockEmployer, getVisibility, listViews, putVisibility, unblockEmployer
 import { listQueue, decideQueue } from './staff/queue.js';
 import { decideEmployer, listEmployers } from './staff/employers.js';
 import { createJob, expireJob, listJobs, patchJob } from './staff/jobs.js';
+import { listOpenJobs } from './opportunities.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
 import { createCheck, listChecks } from './checks.js';
@@ -459,6 +460,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, 200, { statusList: l.token, expiresAt: l.expiresAt }, PUBLIC_DOC);
     },
     keysGet: ({ res }) => sendJson(res, 200, keysDocument(ctx), PUBLIC_DOC),
+    jobsList: ({ res, url }) => sendJson(res, 200, listOpenJobs(ctx, Object.fromEntries(url.searchParams))),
 
     // ---- Staff tools (chat 10). Every one needs a session started at the staff door; administrators only where the contract says so. ----
     staffQueue({ res, url, session }) {
@@ -586,6 +588,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['GET', '/api/v1/staff/audit', handlers.staffAudit],
     ['GET', '/api/v1/staff/audit.csv', handlers.staffAuditCsv],
     ['POST', '/api/v1/reports', handlers.reportCreate],
+    ['GET', '/api/v1/jobs', handlers.jobsList],
     ['GET', '/api/v1/me/export', handlers.meExport],
     ['GET', '/api/v1/skills/:skillId/eligibility', handlers.examEligibility],
     ['POST', '/api/v1/attempts', handlers.attemptStart],

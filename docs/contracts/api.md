@@ -488,13 +488,13 @@ Response: 201 { id }, or 200 { id, repeat: true } when this person already has a
 Errors: `bad_kind 400`, `bad_target 400`, `bad_note 400`, `too_many_reports 429`
 
 ### GET /api/v1/jobs
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 12.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
 Request: `?limit, cursor`
 
-Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expiresAt }], next }. Matching against the passport happens on the phone.
+Response: 200 { items: [{ id, title, company, applyUrl, requiredSkillIds, expiresAt }], next }. Open listings only, newest first. A listing that asks for a skill no longer in the catalogue is left out, so a page can hold fewer than `limit`: follow `next`. Matching against the passport happens on the phone.
 
-Errors: only the common ones
+Errors: `bad_cursor 400`
 
 ### POST /api/v1/employer
 Who: recruiter (recruiter, approved). Ownership: self. Built.
