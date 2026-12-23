@@ -1,6 +1,7 @@
 // Badges (chat 8). A badge is a row the app reads and a signed token a third party can check. It is made from an attempt that is
 // final and passed (E54), once (a unique index), and a failed signing never loses a result: the sweep issues it later.
 // The token carries no name, email or user id (E78); the pages bind the name from the database.
+import { note } from '../lib/ledger.js';
 import { randomBytes } from 'node:crypto';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
@@ -153,6 +154,7 @@ export function revokeBadge(ctx, { badgeId, actor, reason }) {
     db.prepare('UPDATE badges SET revoked_at = ?, revoke_reason = ? WHERE seq = ?').run(now(), why, b.seq);
     logBadge(ctx, { badgeSeq: b.seq, badgeId: b.id, event: 'revoked', actorRole: actor.role, reason: why });
     audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'badge.revoked', subjectType: 'badge', subjectId: b.id });
+    note(ctx, 'badge', { badge: b.id });
     db.exec('COMMIT');
     return { ok: true };
   } catch (err) { db.exec('ROLLBACK'); throw err; }

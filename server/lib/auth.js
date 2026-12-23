@@ -1,3 +1,4 @@
+import { note } from './ledger.js';
 import { eraseBadgesOf } from '../credentials/log.js';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -289,6 +290,7 @@ export function deleteUser(ctx, userId) {
   try {
     eraseBadgesOf(ctx, userId); // every token the person held stops verifying; the log row names no one
     db.prepare('DELETE FROM users WHERE id = ?').run(userId); // sessions, badges, links and sync items cascade
+    note(ctx, 'account', { user: userId });
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }

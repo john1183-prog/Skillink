@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import { keyRows, markCompromised } from '../server/credentials/keys.js';
 import { loadConfig } from '../server/lib/config.js';
 import { openDb } from '../server/lib/db.js';
+import { LEDGER_NAME, fileLedger } from '../server/lib/ledger.js';
 
 const [keyId, flag] = process.argv.slice(2);
-const db = openDb(join(loadConfig().dataDir, 'skillink.db'));
-const ctx = { db, now: Date.now };
+const { dataDir } = loadConfig();
+const db = openDb(join(dataDir, 'skillink.db'));
+const ctx = { db, now: Date.now, ledger: fileLedger(join(dataDir, LEDGER_NAME), Date.now) };
 const fail = (message) => { console.error(message); process.exit(1); };
 
 if (!keyId) {

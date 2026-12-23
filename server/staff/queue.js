@@ -1,6 +1,7 @@
 // The staff queue (chat 10): reports, holds and contests in one place. Every decision needs a written reason, and a
 // decision on a hold or a contest goes through the exam engine's own functions, so the rules (and the audit rows) are
 // the ones already tested there. Nothing here shows an email address or a name.
+import { note } from '../lib/ledger.js';
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { decide as decideItem } from '../content/items.js';
@@ -125,6 +126,7 @@ function decideReport(ctx, actor, id, { decision, reason }) {
     if (actor.role !== 'admin') throw new HttpError(403, 'forbidden_role', 'Only an administrator can suspend an employer.');
     const e = db.prepare('SELECT state FROM employers WHERE id = ?').get(rep.target_id);
     if (e && e.state === 'approved') db.prepare("UPDATE employers SET state = 'suspended', reason = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?").run(why, actor.id, now(), now(), rep.target_id);
+    if (e && e.state === 'approved') note(ctx, 'suspend', { employer: rep.target_id });
   }
   closeReports(ctx, actor, rep, decision, why);
   return { ok: true };

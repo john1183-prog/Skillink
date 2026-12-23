@@ -1,5 +1,6 @@
 // Visibility, Seen by and blocks (chat 8, candidate side). Off by default: nobody is discoverable until the person says so,
 // and recruiters see a handle, never a user id (E22). An employer is shown by name and day, never a person.
+import { note } from '../lib/ledger.js';
 import { randomBytes } from 'node:crypto';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
@@ -37,6 +38,7 @@ export function putVisibility(ctx, user, body) {
       catch (err) { if (tries > 5 || !/UNIQUE/.test(String(err.message))) throw err; }
     }
   }
+  note(ctx, 'visibility', { user: user.id, discoverable: body.discoverable, shown: ids });
   audit(ctx, { actorId: user.id, actorRole: user.role, action: 'visibility.changed', subjectType: 'user', subjectId: user.id, detail: { discoverable: body.discoverable, badges: ids.length } });
   return getVisibility(ctx, user);
 }
@@ -54,6 +56,7 @@ export function blockEmployer(ctx, user, employerId) {
   const seen = typeof employerId === 'string' && db.prepare('SELECT 1 FROM employer_views WHERE candidate_id = ? AND employer_id = ?').get(user.id, employerId);
   if (!seen) throw new HttpError(404, 'unknown_employer', 'We could not find that employer in your list.');
   const added = db.prepare('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) VALUES (?, ?, ?)').run(user.id, employerId, now()).changes;
+  if (added) note(ctx, 'block', { user: user.id, employer: employerId });
   if (added) audit(ctx, { actorId: user.id, actorRole: user.role, action: 'block.created', subjectType: 'employer', subjectId: employerId }); // one row however many taps
   return { ok: true };
 }

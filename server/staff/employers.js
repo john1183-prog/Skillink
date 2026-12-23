@@ -1,5 +1,6 @@
 // Employer verification (chat 10, E108). An administrator decides, with a written reason for everything except approving or
 // reinstating. The recruiter is emailed the reason. Reading the list is logged, because it shows who is hiring and who they are.
+import { note } from '../lib/ledger.js';
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { logError } from '../lib/log.js';
@@ -51,6 +52,7 @@ export async function decideEmployer(ctx, actor, id, body, mailer) {
     if (!from.includes(e.state)) throw new HttpError(409, 'bad_transition', `An employer that is ${e.state.replace('_', ' ')} cannot be moved that way.`);
     const t = now();
     db.prepare('UPDATE employers SET state = ?, reason = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?').run(to, why, actor.id, t, t, e.id);
+    if (to === 'suspended') note(ctx, 'suspend', { employer: e.id });
     audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'employer.decided', subjectType: 'employer', subjectId: e.id, detail: { decision, from: e.state, to, reason: why } });
     emailTo = db.prepare('SELECT email FROM users WHERE id = ?').get(e.owner_id)?.email;
     updated = view(db.prepare('SELECT * FROM employers WHERE id = ?').get(e.id), db);

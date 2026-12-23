@@ -1,5 +1,6 @@
 // Signing keys (E4, E38). The private key is a JWK in the server secret SKILLINK_SIGNING_KEY; the database keeps public halves only.
 // A new key retires the old one at start, so exactly one key signs at a time and a leaked old key cannot sign anything new.
+import { note } from '../lib/ledger.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { audit } from '../lib/audit.js';
@@ -52,6 +53,7 @@ export function markCompromised(ctx, keyId) {
   const t = ctx.now();
   const r = ctx.db.prepare('UPDATE signing_keys SET compromised_at = ?, retired_at = COALESCE(retired_at, ?) WHERE key_id = ? AND compromised_at IS NULL').run(t, t, keyId);
   if (!r.changes) throw new Error('No such key, or it is already marked.');
+  note(ctx, 'key', { key: keyId });
   audit(ctx, { actorId: null, actorRole: 'system', action: 'key.compromised', subjectType: 'signing_key', subjectId: keyId });
 }
 

@@ -34,6 +34,7 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Event counts | `event_counts` | no one | product counts | admins | 24 months | not personal data |
 | Rate-limit counters | `rate_buckets` | everyone who calls the API | slow down guessing and abuse | no one | the length of the limit window (at most an hour); expired rows are swept | not tied to an account: the keys are SHA-256 hashes of the limit name and the address or email, so nothing readable is stored |
 | Server logs | process output | no one | find faults | the builder | 14 days, with emails, tokens and codes removed (`server/lib/log.js`) | not tied to an account |
+| Withdrawal list | `withdrawals.jsonl`, beside the database and with the backups | people who deleted or withdrew something | repeat it after a restore (E137) | the builder | 40 days; random ids and times only | the id of the deleted account stays for 40 days |
 | Backups | encrypted snapshots, different provider | everyone | recover from loss | the builder | 35 days | ages out |
 | Email provider records | Resend (processor) | everyone we email | deliver codes and invites | the builder, the provider | the provider\u2019s own period (check it, backlog) | request deletion from the provider |
 

@@ -1,5 +1,6 @@
 // Share links (chat 8). A link is 16 random bytes, never derived from a person or a counter, and it names nothing: the page
 // that opens it (chat 9) reads who and what from the database. Opens are counted and never attributed.
+import { note } from '../lib/ledger.js';
 import { randomBytes } from 'node:crypto';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
@@ -54,6 +55,7 @@ export function revokeShare(ctx, user, id) {
   if (!own) throw new HttpError(404, 'not_found', 'We could not find that link.');
   if (own.revoked_at === null) {
     db.prepare('UPDATE share_links SET revoked_at = ? WHERE id = ? AND user_id = ?').run(now(), id, user.id);
+    note(ctx, 'share', { share: id });
     audit(ctx, { actorId: user.id, actorRole: user.role, action: 'share.revoked', subjectType: 'share', subjectId: id });
   }
   return { ok: true };

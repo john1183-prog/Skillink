@@ -17,6 +17,7 @@ import { pruneShares } from './credentials/shares.js';
 import { pruneChecks } from './checks.js';
 import { pruneRecruiting } from './invites.js';
 import { pruneOld } from './retention.js';
+import { LEDGER_NAME, fileLedger } from './lib/ledger.js';
 import { createPages } from './pages/public.js';
 
 const TYPES = {
@@ -63,6 +64,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const opened = openSigner(config, { keep: dbFile === undefined });
   const ctx = { db, secret: config.secret || devSecret(config), now, scrypt, signer: opened.signer };
   registerKey(ctx, opened);
+  if (dbFile === undefined) ctx.ledger = fileLedger(join(config.dataDir, LEDGER_NAME), now);
   const api = createApi({ ctx, config, mailer, limiter });
   const pages = createPages({ ctx, config }); // /p, /b, /verify, the information pages and the preview image: plain pages with their own errors
   const squeezed = new Map();
@@ -83,7 +85,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const runCredentials = () => { try { reissueCompromised(ctx); issueMissing(ctx); pruneShares(ctx); pruneChecks(ctx); pruneRecruiting(ctx); } catch (err) { logError('credentials', err); } };
   runCredentials();
   // Its own job, so a fault here never stops badges being issued, and after them, so nothing owed a badge is removed first.
-  const runRetention = () => { try { pruneOld(ctx); } catch (err) { logError('retention', err); } };
+  const runRetention = () => { try { pruneOld(ctx); ctx.ledger?.prune(); } catch (err) { logError('retention', err); } };
   runRetention();
   const retentionTimer = setInterval(runRetention, 24 * 60 * 60 * 1000);
   retentionTimer.unref();
