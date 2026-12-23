@@ -83,13 +83,13 @@ export default function runner({ params, navigate }) {
   function orderBody(p) {
     const lines = p.body.lines, saved = run.answers[p.itemId]?.response?.order;
     const placed = saved ? [...saved] : [];
-    const pool = h('div', { class: 'choices' }), list = h('ol');
+    const pool = h('div', { class: 'choices' }), list = h('ol', { 'aria-label': 'Your order' });
     const paint = () => {
       pool.replaceChildren(...lines.map((l, k) => (placed.includes(k) ? null : h('button', { type: 'button', class: 'choice', onclick: () => { placed.push(k); paint(); const r = orderResponse(placed, lines.length); if (r) answer(p, r); } }, l))).filter(Boolean));
       list.replaceChildren(...placed.map((k) => h('li', null, h('button', { type: 'button', class: 'choice on', 'aria-label': `${lines[k]}, placed. Tap to take it back`, onclick: () => { placed.splice(placed.indexOf(k), 1); paint(); } }, lines[k]))));
     };
     paint();
-    return h('div', null, h('p', { class: 'muted' }, 'Tap the steps in the order they belong. Tap a placed step to take it back. Your answer saves once every step is placed.'), pool, h('div', { class: 'placed', 'aria-label': 'Your order' }, list));
+    return h('div', null, h('p', { class: 'muted' }, 'Tap the steps in the order they belong. Tap a placed step to take it back. Your answer saves once every step is placed.'), pool, h('div', { class: 'placed' }, list));
   }
 
   function reportForm(p) {
