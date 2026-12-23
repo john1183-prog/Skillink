@@ -13,7 +13,7 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Sign-in code (hashed) | `login_codes` | anyone who asks | prove the email | no one | 10 minutes; expired rows deleted daily | not tied to an account |
 | Session, device text | `sessions` | signed-in users | stay signed in; show "your devices" | the owner | 90 days, then deleted | removed |
 | Practice results, progress | `sync_items` | candidates | resume across devices | the owner | while the account exists | removed |
-| Attempts, papers, answers, timing | `attempts`, `attempt_items`, `answers` | candidates | grade, contest, detect cheating | the owner (result only); staff in a hold or contest | 24 months after the result is final | removed |
+| Attempts, papers, answers, timing | `attempts`, `attempt_items`, `answers` | candidates | grade, contest, detect cheating | the owner (result only); staff in a hold or contest | 24 months after the result is final; one that earned a badge is kept as long as the badge (E136) | removed |
 | Integrity signals | `attempts.signals` | candidates | decide whether to hold a result | staff | with the attempt | removed |
 | Holds and contests, with replies | `holds`, `contests` | candidates | human review | the owner, staff | with the attempt | removed |
 | Extra-time setting (25, 50 or 100 percent) | `users.extra_time_pct` | candidates | give a longer exam clock without asking a reason | the owner; the server when a paper is issued. Never staff screens, badges, share pages or recruiters. The audit log records that it changed, not the amount | with the account | removed with the account |

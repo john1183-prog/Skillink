@@ -75,7 +75,7 @@ export const PRIVACY = {
 <h2>How long we keep it</h2>
 <ul>
 <li>Sign-in codes: 10 minutes. Sessions: 90 days (staff 12 hours).</li>
-<li>Exam attempts, answers and holds: 24 months after the result is final.</li>
+<li>Exam attempts, answers and holds: 24 months after the result is final. An attempt that earned a badge is kept as long as the badge.</li>
 <li>Badges: until 24 months after they expire. Share links: 30 days after they expire.</li>
 <li>Who looked, and invitations: 12 months.</li>
 <li>Reports and the staff log: 24 months. The log holds ids and reasons, never names or email addresses.</li>

@@ -16,6 +16,7 @@ import { issueMissing, reissueCompromised } from './credentials/badges.js';
 import { pruneShares } from './credentials/shares.js';
 import { pruneChecks } from './checks.js';
 import { pruneRecruiting } from './invites.js';
+import { pruneOld } from './retention.js';
 import { createPages } from './pages/public.js';
 
 const TYPES = {
@@ -81,6 +82,11 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   // Badges owed (a signing problem never loses a result, so this catches up) and expired share links removed, at start and hourly.
   const runCredentials = () => { try { reissueCompromised(ctx); issueMissing(ctx); pruneShares(ctx); pruneChecks(ctx); pruneRecruiting(ctx); } catch (err) { logError('credentials', err); } };
   runCredentials();
+  // Its own job, so a fault here never stops badges being issued, and after them, so nothing owed a badge is removed first.
+  const runRetention = () => { try { pruneOld(ctx); } catch (err) { logError('retention', err); } };
+  runRetention();
+  const retentionTimer = setInterval(runRetention, 24 * 60 * 60 * 1000);
+  retentionTimer.unref();
   const credentialsTimer = setInterval(runCredentials, 60 * 60 * 1000);
   credentialsTimer.unref();
 
@@ -161,7 +167,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
     }
   }
 
-  return { handler, db, ctx, mailer, routes: [...api.routes, ...pages.routes], close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); clearInterval(credentialsTimer); db.close(); } };
+  return { handler, db, ctx, mailer, routes: [...api.routes, ...pages.routes], close: () => { clearInterval(expiryTimer); clearInterval(closingTimer); clearInterval(credentialsTimer); clearInterval(retentionTimer); db.close(); } };
 }
 
 // Explicit timeouts, so a slow or stalled connection cannot hold the server open (E16).
