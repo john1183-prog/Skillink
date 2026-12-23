@@ -148,7 +148,7 @@ function choiceBody(q, submit) {
 // Order questions: tap the lines in the order they belong; tap a placed line to take it back; then Check.
 function orderBody(q, submit) {
   const placed = [];
-  const list = h('ol');
+  const list = h('ol', { 'aria-label': 'Your order' });
   const pool = h('div');
   const check = h('button', { class: 'btn', disabled: true, onclick: () => { check.disabled = true; pool.querySelectorAll('button').forEach((b) => { b.disabled = true; }); list.querySelectorAll('button').forEach((b) => { b.disabled = true; }); submit([...placed]); } }, 'Check');
   const paint = () => {
@@ -157,5 +157,5 @@ function orderBody(q, submit) {
     check.disabled = placed.length !== q.lines.length;
   };
   paint();
-  return h('div', null, h('p', { class: 'muted' }, 'Tap the steps in order. Tap a placed step to take it back.'), pool, h('div', { class: 'placed', 'aria-label': 'Your order' }, list), h('div', { class: 'actions' }, check));
+  return h('div', null, h('p', { class: 'muted' }, 'Tap the steps in order. Tap a placed step to take it back.'), pool, h('div', { class: 'placed' }, list), h('div', { class: 'actions' }, check));
 }
