@@ -111,7 +111,7 @@ export default function runner({ params, navigate }) {
     const go = (j) => { mode = 'q'; reportOpen = false; showQuestion(j); };
     body.replaceChildren(h('div', { class: 'q-card' },
       h('p', { class: 'x-count' }, `Question ${i + 1} of ${total}`),
-      h('p', { class: 'q', tabindex: '-1', id: 'stem' }, p.body.stem),
+      h('h1', { class: 'q', tabindex: '-1', id: 'stem' }, p.body.stem),
       p.kind === 'order' ? orderBody(p) : choiceBody(p),
       h('div', { class: 'actions x-tools' }, markBtn, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { reportOpen = !reportOpen; show(); } }, 'Report this question')),
       reportOpen ? reportForm(p) : null),
@@ -119,6 +119,7 @@ export default function runner({ params, navigate }) {
       i > 0 ? h('button', { type: 'button', class: 'btn ghost', onclick: () => go(i - 1) }, 'Previous') : null,
       i < total - 1 ? h('button', { type: 'button', class: 'btn main', onclick: () => go(i + 1) }, 'Next') : h('button', { type: 'button', class: 'btn main', onclick: () => { leave(); mode = 'review'; show(); } }, 'Review'),
       h('button', { type: 'button', class: 'btn ghost x-review', onclick: () => { leave(); mode = 'review'; show(); } }, 'Review and submit')));
+    body.querySelector('#stem').focus({ preventScroll: true });
   }
 
   function showReview() {
@@ -128,11 +129,12 @@ export default function runner({ params, navigate }) {
       h('span', { class: 'x-tag ' + (answered(run, p.itemId) ? 'done' : 'open') }, answered(run, p.itemId) ? 'Answered' : 'No answer'),
       run.marked.includes(p.itemId) ? h('span', { class: 'x-tag mark' }, 'Marked') : null));
     body.replaceChildren(h('div', { class: 'q-card' },
-      h('h2', { class: 'sub' }, 'Review'),
+      h('h1', { class: 'sub', tabindex: '-1' }, 'Review'),
       h('p', { class: 'fact' }, h('b', null, `${c.answered} of ${c.total} answered`), c.marked ? `, ${c.marked} marked.` : '.', open ? ` ${open} without an answer will count as wrong.` : ''),
       h('div', { class: 'rows' }, rows),
       h('p', { class: 'note', role: 'alert', 'data-submit-note': '' }),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn ghost', onclick: () => { mode = 'q'; showQuestion(Math.min(run.cur, run.paper.length - 1)); } }, 'Back to questions'), h('button', { type: 'button', class: 'btn sun main-sun', 'data-submit': '', onclick: () => submit(false) }, 'Submit exam'))));
+    body.querySelector('h1').focus({ preventScroll: true });
   }
   function show() { if (mode === 'review') showReview(); else showQuestion(run.cur); }
 
