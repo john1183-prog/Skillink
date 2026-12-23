@@ -9,12 +9,13 @@ export default function hireShortlist() {
   const el = h('div', null, band({ slim: true }), sheet);
   let dead = false;
   let names = {};
+  const status = h('p', { class: 'muted', role: 'status', 'aria-live': 'polite' });
 
   function paint(items) {
     if (!items.length) return sheet.replaceChildren(
       h('h1', null, 'Your shortlist'),
       h('p', { class: 'muted' }, 'Nobody is on your shortlist yet. Open a profile and tap Add to shortlist.'),
-      h('a', { class: 'btn sun', href: '/hire/people' }, 'Find people'));
+      h('a', { class: 'btn sun', href: '/hire/people' }, 'Find people'), status);
     const rows = items.map((person) => {
       const err = h('p', { class: 'err', role: 'alert' });
       const remove = h('button', { class: 'btn ghost', type: 'button' }, 'Remove');
@@ -27,6 +28,7 @@ export default function hireShortlist() {
         const at = items.indexOf(person);
         if (at !== -1) items.splice(at, 1);
         paint(items);
+        status.textContent = 'Removed from shortlist.';
         // the button that was focused is gone: go to the person now in its place, or to the way to find more
         const links = sheet.querySelectorAll('.link-row b a');
         (links[Math.min(at, links.length - 1)] || sheet.querySelector('a.btn'))?.focus();
@@ -43,7 +45,7 @@ export default function hireShortlist() {
           err),
         remove);
     });
-    sheet.replaceChildren(h('h1', null, 'Your shortlist'), h('div', { class: 'rows' }, ...rows));
+    sheet.replaceChildren(h('h1', null, 'Your shortlist'), h('div', { class: 'rows' }, ...rows), status);
   }
 
   async function load() {
