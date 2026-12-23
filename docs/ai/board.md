@@ -18,9 +18,9 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T10 | The shortlist screen | chatgpt/t10-shortlist | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #13](https://github.com/john1183-prog/Skillink/pull/13). |
 | T11 | The invite form on a person's profile | chatgpt/t11-invite-form | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #18](https://github.com/john1183-prog/Skillink/pull/18). |
 | T12 | The student's Invitations screen | chatgpt/t12-invitations-screen | merged | Reviewed, fixes in `reviews/chat11.md`. [PR #14](https://github.com/john1183-prog/Skillink/pull/14). |
-| T16 | Screen-reader pass, student screens | chatgpt/t16-a11y-student | todo | Brief: `tasks/T16-a11y-student.md`. |
-| T17 | Screen-reader pass, recruiter screens | chatgpt/t17-a11y-recruiter | todo | Brief: `tasks/T17-a11y-recruiter.md`. |
-| T18 | TalkBack and VoiceOver checklist | chatgpt/t18-screen-reader-checklist | todo | Brief: `tasks/T18-screen-reader-checklist.md`. |
+| T16 | Screen-reader pass, student screens | chatgpt/t16-a11y-student | merged | Reviewed: focus moves only when the question changes, not when the report form opens. [PR #26](https://github.com/john1183-prog/Skillink/pull/26). |
+| T17 | Screen-reader pass, recruiter screens | chatgpt/t17-a11y-recruiter | merged | Reviewed: the messages are read by screen readers only, from a region that is never repainted. [PR #27](https://github.com/john1183-prog/Skillink/pull/27). |
+| T18 | TalkBack and VoiceOver checklist | chatgpt/t18-screen-reader-checklist | merged | Reviewed: labels match the code; added how to turn the reader off. [PR #28](https://github.com/john1183-prog/Skillink/pull/28). |
 | T19 | Incident messages | chatgpt/t19-incident-messages | todo | Brief: `tasks/T19-incident-messages.md`. |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
