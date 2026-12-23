@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { strip } from '../scripts/strip.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BUDGET, closure, measure, verdict } from '../scripts/budget.js';
@@ -52,8 +53,13 @@ test('verdict names each limit that is exceeded and a stray modulepreload', () =
 });
 
 test('the real app holds both JavaScript limits', async () => {
-  const r = await measure(new URL('../web', import.meta.url).pathname);
-  assert.deepEqual(verdict(r), []);
+  // Measured as shipped: the build leaves comment lines out (E134), so they must not count here either (E138).
+  const shipped = mkdtempSync(join(tmpdir(), 'sk-ship-'));
+  try {
+    cpSync(new URL('../web', import.meta.url).pathname, shipped, { recursive: true });
+    for (const f of readdirSync(shipped, { recursive: true })) if (f.endsWith('.js')) writeFileSync(join(shipped, f), strip(readFileSync(join(shipped, f), 'utf8')));
+    assert.deepEqual(verdict(await measure(shipped)), []);
+  } finally { rmSync(shipped, { recursive: true, force: true }); }
 });
 
 // ---- E115: the staff screens have their own limit and never reach a student's phone ----------------------------------------
