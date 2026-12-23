@@ -9,6 +9,9 @@ export default function hireShortlist() {
   const el = h('div', null, band({ slim: true }), sheet);
   let dead = false;
   let names = {};
+  // outside the repainted sheet, so the live region stays in the page and is read
+  const status = h('p', { class: 'vh', role: 'status' });
+  el.append(status);
 
   function paint(items) {
     if (!items.length) return sheet.replaceChildren(
@@ -27,6 +30,7 @@ export default function hireShortlist() {
         const at = items.indexOf(person);
         if (at !== -1) items.splice(at, 1);
         paint(items);
+        status.textContent = 'Removed from shortlist.';
         // the button that was focused is gone: go to the person now in its place, or to the way to find more
         const links = sheet.querySelectorAll('.link-row b a');
         (links[Math.min(at, links.length - 1)] || sheet.querySelector('a.btn'))?.focus();

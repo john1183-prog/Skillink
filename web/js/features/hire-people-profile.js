@@ -37,6 +37,7 @@ export default function hirePeopleProfile({ params }) {
     let saved = !!shortlisted;
     const button = h('button', { class: 'btn ghost', type: 'button' }, saved ? 'Remove from shortlist' : 'Add to shortlist');
     const err = h('p', { class: 'err', role: 'alert' });
+    const savedStatus = h('p', { class: 'vh', role: 'status' });
     button.addEventListener('click', async () => {
       button.disabled = true; err.textContent = '';
       const next = !saved;
@@ -46,6 +47,7 @@ export default function hirePeopleProfile({ params }) {
       if (!result.ok) { err.textContent = result.status === 0 ? 'You seem to be offline. Connect and try again.' : result.data?.error?.message || 'That did not work. Try again.'; return; }
       saved = next;
       button.textContent = saved ? 'Remove from shortlist' : 'Add to shortlist';
+      savedStatus.textContent = saved ? 'Added to shortlist.' : 'Removed from shortlist.';
     });
 
     const badges = candidate.badges.length ? candidate.badges.map((b) => h('div', { class: 'row' },
@@ -104,7 +106,7 @@ export default function hirePeopleProfile({ params }) {
       h('div', { class: 'rows' }, ...badges),
       invitation,
       h('p', { class: 'muted' }, 'The person can see that your company looked, by its name and the date. They never see your name or email.'),
-      err, h('div', { class: 'actions' }, button), links());
+      err, savedStatus, h('div', { class: 'actions' }, button), links());
   }
 
   load();
