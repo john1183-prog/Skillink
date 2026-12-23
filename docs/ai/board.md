@@ -21,7 +21,7 @@ The code branch for each task is made from the current head of `v2` (it was `1ca
 | T16 | Screen-reader pass, student screens | chatgpt/t16-a11y-student | merged | Reviewed: focus moves only when the question changes, not when the report form opens. [PR #26](https://github.com/john1183-prog/Skillink/pull/26). |
 | T17 | Screen-reader pass, recruiter screens | chatgpt/t17-a11y-recruiter | merged | Reviewed: the messages are read by screen readers only, from a region that is never repainted. [PR #27](https://github.com/john1183-prog/Skillink/pull/27). |
 | T18 | TalkBack and VoiceOver checklist | chatgpt/t18-screen-reader-checklist | merged | Reviewed: labels match the code; added how to turn the reader off. [PR #28](https://github.com/john1183-prog/Skillink/pull/28). |
-| T19 | Incident messages | chatgpt/t19-incident-messages | todo | Brief: `tasks/T19-incident-messages.md`. |
+| T19 | Incident messages | chatgpt/t19-incident-messages | merged | Reviewed: there is no badge file download (the incident plan had said so too); password step matches the app. [PR #29](https://github.com/john1183-prog/Skillink/pull/29). |
 
 T5 and T6 touch different files and can run in parallel. T1 to T4 are closed out. Branch T5 and T6 from the head of `v2` (`a23d556` when these briefs were written).
 
