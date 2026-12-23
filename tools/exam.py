@@ -100,7 +100,12 @@ with sync_playwright() as p:
     dump = page.evaluate('''() => new Promise((res) => { const r = indexedDB.open(indexedDB.databases ? 'skillink' : 'skillink'); r.onerror = () => res('ERR'); r.onsuccess = () => { const d = r.result; const names = [...d.objectStoreNames]; const out = []; let n = names.length; if (!n) return res(''); names.forEach((s) => { const q = d.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { out.push(JSON.stringify(q.result)); if (!--n) res(out.join('')); }; }); }; })''')
     check('nothing of the answer key is on the phone', 'KEY-SECRET' not in dump and 'answer_key' not in dump and 'explanation' not in dump and 'item-python-basics' in dump, dump[:80])
     # -- report a question
-    page.get_by_role('button', name='Report this question').click(); page.locator('#rn').fill('The second answer is also right.'); page.get_by_role('button', name='Send report').click(); page.wait_for_timeout(1200)
+    page.get_by_role('button', name='Next').click(); answer(page, 0)
+    page.get_by_role('button', name='Previous').click()
+    check('a new question takes the keyboard to its heading', page.evaluate('() => document.activeElement?.id') == 'stem')
+    page.get_by_role('button', name='Report this question').click()
+    check('opening the report form does not throw the keyboard back to the question', page.evaluate('() => document.activeElement?.id') != 'stem')
+    page.locator('#rn').fill('The second answer is also right.'); page.get_by_role('button', name='Send report').click(); page.wait_for_timeout(1200)
     check('a report reaches the server', len(db("SELECT id FROM reports WHERE kind = 'question'")) == 1)
     page.screenshot(path=f'{OUT}/q-report.png')
     # -- offline: answers are kept, the banner says so, a reload offline resumes, and reconnecting uploads
