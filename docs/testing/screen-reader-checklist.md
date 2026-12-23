@@ -49,7 +49,7 @@ For every task, follow the numbered steps using only the screen reader. Mark one
 
 ### 2. Practise one question
 
-1. From **Home**, activate **Try one question**.
+1. If **Home** offers **Try one question**, activate it. If you already have a career, open a skill from **Your roadmap**, then activate **Start practising** or **Practise**.
 2. Listen to the question, then move through the answer buttons and choose one.
 3. Listen to the feedback, then activate **Next** if it appears. On the last question, activate **See how you did**.
 
