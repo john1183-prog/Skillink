@@ -82,7 +82,7 @@ We are contacting you because a Skillink staff account was used in a way it shou
 
 **What information or decision was involved:** [Name the categories of information about this recipient that the account could see, and any decision or record it changed. Do not include another person's information.]
 
-**What we did:** We disabled the account, reviewed its recorded activity, [describe any affected decision or record that was reviewed], and [state any correction completed]. [Do not describe a review as complete until it is complete.]
+**What we did:** We disabled the account and reviewed its recorded activity. We revoked [any approval the account made that should no longer stand] and re-reviewed [the questions and employers it touched]. [State what has been completed and what is still underway; do not describe a review as complete until it is complete.]
 
 **What you should do:** [Give the recipient a specific action if one is needed, or say: "You do not need to take any action at this time."] If you notice [specific relevant concern], contact us.
 
