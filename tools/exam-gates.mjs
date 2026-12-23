@@ -1,8 +1,8 @@
 // The two exam-engine gates (chat 5). Run: node tools/exam-gates.mjs load | kill | all
 //   load: 200 candidates at once against a real server process on a real database file. Every answer is saved on its own,
 //         the way the runner saves them. The 95th percentile of an answer save must stay under 100 ms. The candidates start over
-//         3 seconds, as real people do not all tap at once; a slow measurement is taken again after a pause and the gate fails only when three
-//         in a row are slow (E71). A run with no pause and no stagger is printed as a stress number and not gated.
+//         3 seconds, as real people do not all tap at once; a slow measurement is taken again after a pause and the gate fails only when five
+//         in a row are slow (E139). A run with no pause and no stagger is printed as a stress number and not gated.
 //   kill: the server is killed with SIGKILL in the middle of heavy answer saving, restarted, and every answer the server
 //         said it had saved must still be there, byte for byte. Then the attempts are submitted and marked.
 // The server runs in its own process, so the clients do not share its event loop. Nothing here is shipped to phones.

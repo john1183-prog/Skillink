@@ -5,6 +5,7 @@ something sends needs_info back to pending (E108), an approved employer's identi
 employer record. An approved employer's Find people screen: tabs, the first page, Show more, every filter, the empty, capped, limit,
 offline and not-approved states. Usage: python3 tools/hire.py   Writes screenshots to /tmp/hire. Exits 1 if any check fails."""
 import ast, atexit, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 
 PORT = 18160; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/hire'; DATA = '/tmp/hire-data'
@@ -64,6 +65,7 @@ def sheet(pg, name):
         bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+        x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
         bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
         if w in (390, 1280): pg.screenshot(path=f'{OUT}/{name}-{w}.png', full_page=True)
     pg.set_viewport_size({'width': 390, 'height': 900})

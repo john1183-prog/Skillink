@@ -6,6 +6,7 @@ Firefox and WebKit run only the eight-width renders with the four checks (CI). W
 Needs opencv-python-headless to decode the QR code; without it that one check is skipped and says so."""
 import ast, gzip, io, json, os, re, shutil, sqlite3, statistics, subprocess, sys, time, urllib.error, urllib.request
 from html.parser import HTMLParser
+import a11y
 from playwright.sync_api import sync_playwright
 from PIL import Image
 try:
@@ -90,6 +91,7 @@ try:
         check(f'{label}: no sideways scroll', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
         bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+        x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
         m = pg.evaluate(JS['MOTION']); check(f'{label}: motion within 4b', m['loops'] == 0 and not m['bad'], str(m))
         bad = pg.evaluate(TAPS); check(f'{label}: links and buttons at least 44 px tall', not bad, str(bad[:3]))
 

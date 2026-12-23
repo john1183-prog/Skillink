@@ -4,6 +4,7 @@ question, saved-on-phone speed, offline then reload then reconnect, the grace co
 taps, contest, no blocking of copy and paste, no key on the phone, sign-out wipe, keyboard only, slow CPU on slow 4G.
 Usage: python3 tools/exam.py   Writes contact sheets to /tmp/exam. Exits 1 if any check fails."""
 import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -36,6 +37,7 @@ def sign_in(page, email):
 def four(pg, label):
     r = pg.evaluate(CONTRAST) if False else None
     bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text contrast 4.5 to 1', not bad, str(bad[:3]))
+    x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
     check(f'{label}: no sideways scroll', pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth'))
     clip = pg.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
     sm = pg.evaluate(JS['SMALL']); check(f'{label}: text at least 12 px', not sm, str(sm[:3]))

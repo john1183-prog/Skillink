@@ -74,7 +74,8 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
   const approved = (session) => approvedEmployer(ctx.db, needRole({ session }, 'recruiter').user);
   const handlers = {
-    health: ({ res }) => sendJson(res, 200, { ok: true }),
+    // Reads the database, so a monitor hears about a lost or broken file, not only a dead process.
+    health: ({ res }) => { ctx.db.prepare('SELECT COUNT(*) FROM schema_migrations').get(); sendJson(res, 200, { ok: true }); },
 
     async authRequest({ req, res }) {
       const body = await readJson(req, 4096);

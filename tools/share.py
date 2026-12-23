@@ -4,6 +4,7 @@ visibility with Seen by and blocks, the passport read offline, the sign-out wipe
 Usage: python3 tools/share.py   Writes contact sheets to /tmp/share. Exits 1 if any check fails.
 (The public pages and the link preview are checked by tools/pages.py; here the link, the message, and the Print and QR buttons are.)"""
 import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -35,6 +36,7 @@ def sign_in(page, email):
     page.wait_for_function('() => !location.pathname.endsWith("/signin")', timeout=8000); page.wait_for_timeout(300)
 def four(pg, label):
     bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text contrast 4.5 to 1', not bad, str(bad[:3]))
+    x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
     check(f'{label}: no sideways scroll', pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth'))
     clip = pg.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
     sm = pg.evaluate(JS['SMALL']); check(f'{label}: text at least 12 px', not sm, str(sm[:3]))

@@ -24,8 +24,8 @@ test('slow then fast passes', () => {
   assert.equal(loadVerdict([run(305), run(60)]).ok, true);
 });
 
-test('two slow measurements are not enough to fail: a third is taken after a pause (E75)', () => {
-  assert.equal(MOST_RUNS, 3);
+test('a few slow measurements are not enough to fail: more are taken after a pause (E75, E139)', () => {
+  assert.equal(MOST_RUNS, 5);
   assert.ok(PAUSE_MS >= 5000, 'the pause is long enough for a busy runner to settle');
   assert.equal(needsAnother([run(635), run(927)]), true);
   assert.equal(loadVerdict([run(635), run(927)]).ok, false, 'not a pass yet, and it says it is not measured again yet');
@@ -37,12 +37,14 @@ test('slow, slow, then fast passes (a busy runner that settled)', () => {
   assert.equal(loadVerdict([run(635), run(927), run(70)]).ok, true);
 });
 
-test('three slow measurements in a row fail, and say all three numbers', () => {
-  assert.equal(needsAnother([run(305), run(180), run(150)]), false, 'three is the most that are taken');
-  const v = loadVerdict([run(305), run(180), run(150)]);
+test('five slow measurements in a row fail, and say all five numbers', () => {
+  const all = [305, 180, 150, 140, 130].map((n) => run(n));
+  assert.equal(needsAnother(all.slice(0, 4)), true);
+  assert.equal(needsAnother(all), false, 'five is the most that are taken');
+  const v = loadVerdict(all);
   assert.equal(v.ok, false);
-  assert.match(v.why, /three times in a row/);
-  for (const n of ['305', '180', '150']) assert.match(v.why, new RegExp(n));
+  assert.match(v.why, /5 times in a row/);
+  for (const n of ['305', '180', '150', '140', '130']) assert.match(v.why, new RegExp(n));
 });
 
 test('a bad response fails at once and is never measured again', () => {

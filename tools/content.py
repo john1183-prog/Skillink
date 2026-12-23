@@ -2,6 +2,7 @@
 (no sideways scroll, nothing clipped, text contrast 4.5 to 1, no motion) at the eight widths, with one contact sheet
 per screen in /tmp/content. Usage: python3 tools/content.py   Exits 1 if any check fails."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -45,6 +46,7 @@ def four(pg, label):
     check(f'{label}: no sideways scroll', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
     bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
     bad = pg.evaluate(CONTRAST); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+    x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
     check(f'{label}: no motion', pg.evaluate('document.getAnimations().filter((a) => a.playState === "running").length === 0'))
 
 def row(stem, **o):

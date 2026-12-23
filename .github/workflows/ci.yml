@@ -140,3 +140,5 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node --no-warnings tools/exam-gates.mjs all
+      # Whole exams while others read the public pages (chat 13). Fails on a failed request, not on the runner's speed.
+      - run: node --no-warnings tools/load.mjs 50 20 --errors-only

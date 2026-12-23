@@ -1,0 +1,35 @@
+# Launch checklist (chat 13 gate)
+
+Nothing is ticked without evidence: a commit, a date and a result, or a name of the file that holds it. The owner signs at the end.
+
+## Done in the code
+- [x] Leaked signing key can be distrusted and badges re-signed (E135, `test/key-compromise.test.js`)
+- [x] Records past their retention period are removed (E136, `test/retention.test.js`)
+- [x] Encrypted backup and restore, tested on made-up data (E137, `test/backup.test.js`)
+- [x] Exam locks hold with two processes (`test/exam-two-process.test.js`)
+- [x] Refused sign-in takes about the same time with or without an account (`tools/signin-timing.mjs`, 23 Dec)
+- [x] Full git history scanned for tokens and private keys (23 Dec, nothing but `.env.example`). Scan again before launch
+- [x] Content checks fail when removed: self-review, review-by date, practice-only bank, formula guard (23 Dec)
+- [x] Incident plan and draft messages (`docs/security/`)
+
+- [x] Every screen the browser checks visit has named controls and one main heading (Chromium, `tools/a11y.py`)
+- [x] Learning and exam screens checked with a slowed processor on slow 4G (`tools/learning.py`, `tools/exam.py`)
+
+## Needs hosting
+- [ ] Server chosen and set up with TLS; `vercel.json` sends the server's paths to it
+- [ ] Deploy check: every public page, sign-in by email, one whole exam, one share link
+- [ ] Load test on the real host, both forms (`docs/testing/load.md`)
+- [ ] Backups scheduled and copied to another provider; one timed restore (`docs/security/backups.md`)
+- [ ] Monitoring and error logs (`docs/launch/monitoring.md`)
+
+## Needs the owner
+- [ ] Secrets made and stored: `SERVER_SECRET`, `SKILLINK_SIGNING_KEY`, `BACKUP_KEY`
+- [ ] Screen-reader checklist on real phones (`docs/testing/screen-reader-checklist.md`)
+- [ ] Browser checks on a basic Android phone and an iPhone
+- [ ] Usability round: 5 people, including poor eyesight, a basic phone, an iPhone and a recruiter
+- [ ] External security test, findings fixed
+- [ ] Lawyer has read privacy, terms, the data inventory and incident messages
+- [ ] Enough approved exam questions for every exam offered
+- [ ] Contact address for reports and incidents published
+
+Signed: ______  Date: ______

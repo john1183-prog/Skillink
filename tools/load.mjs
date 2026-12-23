@@ -1,7 +1,8 @@
 // Load test (design lock, chat 13 and the launch gate).
 //   node tools/load.mjs [candidates] [readers]     a throwaway server on this machine: whole exams while others read
 //   node tools/load.mjs --base https://host [readers] [seconds]   a real host: public reads only, nothing is written
-// Exits 1 on any failed request, or if a kind of request has a 95th percentile over SLOW_MS.
+// Exits 1 on any failed request, or if a kind of request has a 95th percentile over SLOW_MS. With --errors-only (CI, where
+// the machine's speed says nothing about the server) only failed requests fail it.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,8 @@ import { join } from 'node:path';
 
 const SLOW_MS = 1000;
 const PUBLIC = ['/', '/api/health', '/api/v1/content/catalog', '/.well-known/skillink-keys.json', '/status/badges.json', '/api/v1/jobs'];
+const errorsOnly = process.argv.includes('--errors-only');
+const args = process.argv.slice(2).filter((a) => a !== '--errors-only');
 const times = new Map();
 const failures = [];
 
@@ -32,7 +35,7 @@ function report(seconds) {
     all.sort((a, b) => a - b);
     const q = (p) => all[Math.min(all.length - 1, Math.floor(all.length * p))].toFixed(0);
     total += all.length;
-    if (Number(q(0.95)) > SLOW_MS) slow++;
+    if (!errorsOnly && Number(q(0.95)) > SLOW_MS) slow++;
     console.log(`${label.padEnd(36)} ${String(all.length).padStart(6)}  p50 ${q(0.5).padStart(5)} ms  p95 ${q(0.95).padStart(5)} ms  max ${q(1).padStart(5)} ms`);
   }
   console.log(`${total} requests in ${seconds.toFixed(1)} s (${(total / seconds).toFixed(0)} a second), ${failures.length} failed, ${slow} kinds too slow`);
@@ -108,7 +111,7 @@ async function local(candidates, readers) {
   }
 }
 
-const args = process.argv.slice(2);
+
 process.exit(args[0] === '--base'
   ? await remote(args[1].replace(/\/+$/, ''), Number(args[2]) || 10, Number(args[3]) || 30)
   : await local(Number(args[0]) || 50, Number(args[1]) || 20));

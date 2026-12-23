@@ -4,6 +4,7 @@
 reload, local data wiped on sign-out, keyboard-only practice, slow CPU and slow 4G timing.
 Usage: python3 tools/learning.py   Exits 1 if any check fails."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -58,6 +59,7 @@ def four(pg, label, loops_max=0):
     check(f'{label}: no sideways scroll', pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
     bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
     bad = pg.evaluate(CONTRAST); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+    x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
     m = pg.evaluate(MOTION); check(f'{label}: motion within 4b', m['loops'] <= loops_max and not m['bad'], str(m))
 
 def sheet(pg, name, loops_max=0, full=False):

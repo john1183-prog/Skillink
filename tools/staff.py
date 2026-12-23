@@ -4,6 +4,7 @@ taps at least 44 px, and the side menu at wide widths. Also: clearing a queue it
 the person back to the door, a reviewer never sees the administrator tools, and the audit log shows what was just done.
 Usage: python3 tools/staff.py   Writes screenshots to /tmp/staff. Exits 1 if any check fails."""
 import ast, atexit, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.request
+import a11y
 from playwright.sync_api import sync_playwright
 
 PORT = 18150; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/staff'; DATA = '/tmp/staff-data'
@@ -217,6 +218,7 @@ with sync_playwright() as p:
             bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
             bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
             bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+            x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
             m = pg.evaluate(JS['MOTION']); check(f'{label}: motion within 4b', m['loops'] == 0 and not m['bad'], str(m))
             bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
             if w >= 1024:
@@ -235,6 +237,7 @@ with sync_playwright() as p:
         bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+        x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
         bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
         if w in (390, 1280, 2560): pg.screenshot(path=f'{OUT}/queue-decided-{w}.png', full_page=True)
     for w in WIDTHS:  # the open edit form, a live listing
@@ -246,6 +249,7 @@ with sync_playwright() as p:
         bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
+        x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
         bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
         if w in (390, 1280, 2560): pg.screenshot(path=f'{OUT}/jobs-edit-{w}.png', full_page=True)
     c.close()

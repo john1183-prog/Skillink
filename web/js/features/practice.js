@@ -26,7 +26,9 @@ function run({ skillId, navigate, taster }) {
   const show = (...kids) => { if (!dead) wrap.replaceChildren(...kids); };
   const back = (id) => (taster || !id ? '/' : '/skills/' + id);
   const top = (id, right) => h('div', { class: 'q-top' }, h('a', { class: 'crumbs', href: back(id) }, 'Close'), right);
-  go().catch(() => show(top(skillId), errorBox('We could not open this practice.')));
+  // A screen with no question on it still needs its one main heading, for people using a screen reader.
+  const none = (id, box) => show(h('h1', { class: 'vh', tabindex: '-1' }, 'Practice'), top(id), box);
+  go().catch(() => none(skillId, errorBox('We could not open this practice.')));
   return { el: wrap, title: 'Practice', chrome: false, paper: 'cream', destroy: () => { dead = true; }, focus: () => wrap.querySelector('h1') };
 
   async function pickSkill(catalog) {
@@ -41,20 +43,20 @@ function run({ skillId, navigate, taster }) {
 
   async function go() {
     const { catalog } = await loadCatalog().then((c) => ({ catalog: c.catalog }));
-    if (!catalog) return show(top(skillId), offlineBox('This practice is not on this phone yet.'));
+    if (!catalog) return none(skillId, offlineBox('This practice is not on this phone yet.'));
     let id = skillId, res;
     if (taster) {
       res = await pickSkill(catalog);
-      if (!res) return show(top(null), stateBox('empty', 'No sample questions yet', 'We are still checking the first questions. Pick a career and look around meanwhile.', h('a', { class: 'btn', href: '/careers' }, 'Pick a career')));
+      if (!res) return none(null, stateBox('empty', 'No sample questions yet', 'We are still checking the first questions. Pick a career and look around meanwhile.', h('a', { class: 'btn', href: '/careers' }, 'Pick a career')));
       id = res.id;
     } else {
-      if (!skillById(catalog, id)) return show(top(null), stateBox('empty', 'We could not find that skill', 'It may have been renamed.', h('a', { class: 'btn', href: '/' }, 'Back to Home')));
+      if (!skillById(catalog, id)) return none(null, stateBox('empty', 'We could not find that skill', 'It may have been renamed.', h('a', { class: 'btn', href: '/' }, 'Back to Home')));
       res = await loadPack(id);
     }
-    if (!res.pack) return show(top(id), navigator.onLine === false ? offlineBox('This skill\'s questions are not on this phone yet.') : errorBox('The questions would not load.'));
+    if (!res.pack) return none(id, navigator.onLine === false ? offlineBox('This skill\'s questions are not on this phone yet.') : errorBox('The questions would not load.'));
     const skill = skillById(catalog, id);
     const items = res.pack.items;
-    if (!items.length) return show(top(id), stateBox('empty', 'No practice questions are live yet', `A person checks every question before it appears. ${skill.name} has none live right now.`, h('a', { class: 'btn', href: '/skills/' + id }, 'Back to the skill')));
+    if (!items.length) return none(id, stateBox('empty', 'No practice questions are live yet', `A person checks every question before it appears. ${skill.name} has none live right now.`, h('a', { class: 'btn', href: '/skills/' + id }, 'Back to the skill')));
     let session = taster ? null : await getSession(id);
     // Questions that were reported or removed since the session began are dropped from it.
     if (session) {
