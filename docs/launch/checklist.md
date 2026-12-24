@@ -15,6 +15,17 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [x] Every screen the browser checks visit has named controls and one main heading (Chromium, `tools/a11y.py`)
 - [x] Learning and exam screens checked with a slowed processor on slow 4G (`tools/learning.py`, `tools/exam.py`)
 
+## Still to build (found by an audit on 24 Dec; none needs hosting)
+- [ ] Usage counts: `POST /api/v1/events` (E18) is not built
+- [ ] School email verification: recruiters can filter on it, but no badge can ever have it
+- [ ] Text sizes in rem, so a phone's larger-text setting works (E77)
+- [ ] Staff code email with its own wording and the support address
+- [ ] Strict-Transport-Security sent over HTTPS
+- [ ] Content screens checked in Firefox and WebKit (`tools/content.py`)
+- [ ] Resend's retention period written into `docs/security/personal-data.md`
+- [ ] Review how long reviewer notes are kept
+- [ ] Re-check the landing page figures and their sources
+
 ## Needs hosting
 - [ ] Server chosen and set up with TLS; `vercel.json` sends the server's paths to it
 - [ ] Deploy check: every public page, sign-in by email, one whole exam, one share link
@@ -23,6 +34,11 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [ ] Monitoring and error logs (`docs/launch/monitoring.md`)
 
 ## Needs the owner
+- [ ] Question reviewers named (P1/O2, Issue #16). No real exam bank can go live without them
+- [ ] First job listings, or who curates them
+- [ ] Who answers support (P4), who holds the keys and the offline copy (P3), who pays (P6)
+- [ ] Lawyer chosen and business registered (P2); a backup person for incidents
+- [ ] Incident plan rehearsed once
 - [ ] Secrets made and stored: `SERVER_SECRET`, `SKILLINK_SIGNING_KEY`, `BACKUP_KEY`
 - [ ] Screen-reader checklist on real phones (`docs/testing/screen-reader-checklist.md`)
 - [ ] Browser checks on a basic Android phone and an iPhone
