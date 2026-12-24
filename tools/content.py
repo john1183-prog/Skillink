@@ -47,6 +47,7 @@ def four(pg, label):
     bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
     bad = pg.evaluate(CONTRAST); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
     x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
+    y = a11y.large_text(pg); check(f'{label}: readable at twice the text size', not y, str(y[:4]))
     check(f'{label}: no motion', pg.evaluate('document.getAnimations().filter((a) => a.playState === "running").length === 0'))
 
 def row(stem, **o):

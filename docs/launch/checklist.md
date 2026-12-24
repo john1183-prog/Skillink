@@ -18,7 +18,7 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 ## Still to build (found by an audit on 24 Dec; none needs hosting)
 - [x] Usage counts (E18, `test/events.test.js`, `scripts/counts.js`)
 - [x] School email verification (E140, `test/school-email.test.js`)
-- [ ] Text sizes in rem, so a phone's larger-text setting works (E77)
+- [x] Text follows the phone's size setting; screens checked at twice the size (E77, E142, `tools/a11y.py`)
 - [ ] Staff code email with its own wording and the support address
 - [ ] Strict-Transport-Security sent over HTTPS
 - [ ] Content screens checked in Firefox and WebKit (`tools/content.py`)

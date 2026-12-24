@@ -66,6 +66,7 @@ def sheet(pg, name):
         bad = pg.evaluate(JS['SMALL']); check(f'{label}: no text under 12 px', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
         x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
+        y = a11y.large_text(pg); check(f'{label}: readable at twice the text size', not y, str(y[:4]))
         bad = pg.evaluate(TAPS); check(f'{label}: controls at least 44 px tall', not bad, str(bad[:3]))
         if w in (390, 1280): pg.screenshot(path=f'{OUT}/{name}-{w}.png', full_page=True)
     pg.set_viewport_size({'width': 390, 'height': 900})

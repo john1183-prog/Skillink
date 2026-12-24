@@ -37,6 +37,7 @@ def sign_in(page, email):
 def four(pg, label):
     bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text contrast 4.5 to 1', not bad, str(bad[:3]))
     x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
+    y = a11y.large_text(pg); check(f'{label}: readable at twice the text size', not y, str(y[:4]))
     check(f'{label}: no sideways scroll', pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth'))
     clip = pg.evaluate(JS['CLIP']); check(f'{label}: nothing clipped', not clip, str(clip[:3]))
     sm = pg.evaluate(JS['SMALL']); check(f'{label}: text at least 12 px', not sm, str(sm[:3]))

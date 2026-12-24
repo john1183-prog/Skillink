@@ -92,6 +92,7 @@ try:
         bad = pg.evaluate(CLIP); check(f'{label}: nothing clipped', not bad, str(bad[:3]))
         bad = pg.evaluate(JS['CONTRAST']); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
         x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
+        y = a11y.large_text(pg); check(f'{label}: readable at twice the text size', not y, str(y[:4]))
         m = pg.evaluate(JS['MOTION']); check(f'{label}: motion within 4b', m['loops'] == 0 and not m['bad'], str(m))
         bad = pg.evaluate(TAPS); check(f'{label}: links and buttons at least 44 px tall', not bad, str(bad[:3]))
 

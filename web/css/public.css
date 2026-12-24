@@ -18,9 +18,9 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(-
 .muted{color:var(--text-2)}
 .verdict{margin:.25rem 0 1rem;font-size:1.25rem;font-weight:700}
 .badges{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
-.b{display:grid;grid-template-columns:1fr auto;gap:.15rem .75rem;align-items:baseline;padding:.75rem .875rem;background:#fff;border:1px solid var(--line);border-left:6px solid var(--text-2);border-radius:10px}
+.b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:.15rem .75rem;align-items:baseline;padding:.75rem .875rem;background:#fff;border:1px solid var(--line);border-left:6px solid var(--text-2);border-radius:10px}
 .skill{font-weight:700;font-size:1.0625rem}
-.tag{justify-self:end;padding:.1rem .6rem;border:2px solid currentColor;border-radius:999px;font-size:.8125rem;font-weight:700;white-space:nowrap;color:var(--text-2)}
+.tag{justify-self:end;padding:.1rem .6rem;border:2px solid currentColor;border-radius:999px;font-size:.8125rem;font-weight:700;color:var(--text-2)}
 .how,.when{grid-column:1/-1;color:var(--text-2);font-size:.9375rem}
 .s-valid{border-left-color:var(--good)}.s-valid .tag{color:var(--good)}.s-valid .tag::before{content:"\2713\00a0"}
 .s-expiring{border-left-color:var(--warn)}.s-expiring .tag{color:var(--warn)}
@@ -34,7 +34,7 @@ ul{padding-left:1.25rem}li{margin:.35rem 0}
 .checks{margin:.25rem 0 0;padding-left:1.25rem}
 .check{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
 .check label{flex:1 0 100%;font-weight:700}
-.check input{flex:1 1 12rem;min-height:3rem;padding:.5rem .75rem;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--text);font:inherit}
+.check input{flex:1 1 min(12rem,100%);min-width:0;min-height:3rem;padding:.5rem .75rem;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--text);font:inherit}
 .check button{min-height:3rem;padding:.5rem 1.25rem;border:0;border-radius:10px;background:var(--ink);color:var(--on-ink);font:inherit;font-weight:700;cursor:pointer}
 .foot{background:var(--ink);padding:.5rem 1rem}
 .foot nav{display:flex;flex-wrap:wrap;gap:0 1.25rem;max-width:42rem;margin:0 auto}
