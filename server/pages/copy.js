@@ -53,6 +53,7 @@ export const PRIVACY = {
 <p>Skillink holds as little about you as it can. This page lists what we keep, why, who can see it and for how long.</p>
 <h2>What we keep</h2>
 <ul>
+<li><strong>Usage counts:</strong> how many times something happened each day, such as a practice finished, and in which kind of browser. No name, account or cookie goes with a count.</li>
 <li><strong>Your account:</strong> your email address and your role. If you add them, your name, school and level. If you add a school address, that address, which nobody else is shown. If you set a password, only a scrambled form of it.</li>
 <li><strong>Your practice:</strong> your practice results, so they follow you from one device to another.</li>
 <li><strong>Your exams:</strong> which questions you were given, your answers, how long each took, and signals such as leaving the page or answering faster than anyone can read. Signals never change a score. A strong one can hold a result for a person to look at, and you can reply and contest.</li>

@@ -16,7 +16,7 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [x] Learning and exam screens checked with a slowed processor on slow 4G (`tools/learning.py`, `tools/exam.py`)
 
 ## Still to build (found by an audit on 24 Dec; none needs hosting)
-- [ ] Usage counts: `POST /api/v1/events` (E18) is not built
+- [x] Usage counts (E18, `test/events.test.js`, `scripts/counts.js`)
 - [x] School email verification (E140, `test/school-email.test.js`)
 - [ ] Text sizes in rem, so a phone's larger-text setting works (E77)
 - [ ] Staff code email with its own wording and the support address

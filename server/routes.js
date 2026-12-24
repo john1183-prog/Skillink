@@ -27,6 +27,7 @@ import { addShortlist, approvedEmployer, getCandidate, listShortlist, removeShor
 import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
+import { APP_EVENTS, countEvent } from './events.js';
 import { dropSchoolCode, issueSchoolCode, removeSchoolEmail, schoolCooldownLeft, verifySchoolCode } from './school.js';
 import { isSchoolEmail } from '../web/js/shared/school.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
@@ -128,6 +129,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       // Staff sign in at their own door, and a public door answers them like any wrong code.
       if (known && STAFF.has(known.role)) throw new HttpError(400, 'invalid_code', 'That code is not right.');
       const { user, isNew } = findOrCreateUser(ctx, email, result.door === 'recruiter' ? 'recruiter' : 'candidate');
+      if (isNew) countEvent(ctx, 'signup', req.headers['user-agent']);
       const { token } = createSession(ctx, user.id, req.headers['user-agent']);
       sendJson(res, 200, { ok: true, isNew, user: publicUser(rowToUser(user)) }, { 'Set-Cookie': sessionCookie(token) });
     },
@@ -257,6 +259,14 @@ export function createApi({ ctx, config, mailer, limiter }) {
       const { user } = needRole(c, 'candidate');
       removeSchoolEmail(ctx, user.id);
       sendJson(c.res, 200, { ok: true, user: publicUser(rowToUser(ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(user.id))) });
+    },
+
+    async eventCount({ req, res }) {
+      const { name } = await readJson(req, 512);
+      if (!APP_EVENTS.includes(name)) throw new HttpError(400, 'bad_event', 'That is not something we count.');
+      if (!limiter.allow(`events:ip:${clientIp(req, config)}`, 600, 10 * MIN)) throw new HttpError(429, 'rate_limited', 'Too many requests.');
+      countEvent(ctx, name, req.headers['user-agent']);
+      res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
     },
 
     async setPassword(c) {
@@ -419,7 +429,9 @@ export function createApi({ ctx, config, mailer, limiter }) {
       if (!limiter.allow(`exam:start:user:${user.id}`, POLICY.startsPerUserPerHour, HOUR) || !limiter.allow(`exam:start:ip:${clientIp(req, config)}`, POLICY.startsPerIpPerHour, HOUR)) {
         throw new HttpError(429, 'rate_limited', 'Too many exam starts. Try again in a little while.');
       }
-      sendJson(res, 201, { attempt: startAttempt(ctx, user, typeof body.skillId === 'string' ? body.skillId : '') });
+      const attempt = startAttempt(ctx, user, typeof body.skillId === 'string' ? body.skillId : '');
+      countEvent(ctx, 'exam_start', req.headers['user-agent']);
+      sendJson(res, 201, { attempt });
     },
 
     attemptList({ res, url, session }) {
@@ -439,9 +451,11 @@ export function createApi({ ctx, config, mailer, limiter }) {
       sendJson(res, 200, saveAnswers(ctx, user, params.id, body));
     },
 
-    attemptSubmit({ res, params, session }) {
+    attemptSubmit({ req, res, params, session }) {
       const { user } = needRole({ session }, 'candidate');
-      sendJson(res, 200, submitAttempt(ctx, user, params.id));
+      const result = submitAttempt(ctx, user, params.id);
+      countEvent(ctx, 'exam_submit', req.headers['user-agent']);
+      sendJson(res, 200, result);
     },
 
     attemptResult({ res, params, session }) {
@@ -608,6 +622,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
   const table = [
     ['GET', '/api/health', handlers.health],
+    ['POST', '/api/v1/events', handlers.eventCount],
     ['POST', '/api/v1/auth/request', handlers.authRequest],
     ['POST', '/api/v1/auth/verify', handlers.authVerify],
     ['POST', '/api/v1/auth/login', handlers.login],

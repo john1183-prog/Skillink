@@ -96,6 +96,10 @@ try:
         ctx = b.new_context(viewport={'width': 390, 'height': 800}); pg = ctx.new_page()
         errors = []; pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
 
+        # Usage counts (E18): record what is sent. A cookie is planted so that leaving it off can be seen.
+        ctx.add_cookies([{'name': 'skillink_sid', 'value': 'planted', 'url': BASE}])
+        sent = []; pg.on('request', lambda r: sent.append((r.post_data_json['name'], 'cookie' in r.all_headers())) if r.url.endswith('/api/v1/events') else None)
+
         # Landing, then the taster: a first practice answer in 3 taps.
         pg.goto(BASE + '/'); pg.wait_for_selector('.hero h1'); pg.wait_for_timeout(1200)
         sheet(pg, 'landing', loops_max=2)
@@ -108,6 +112,9 @@ try:
         check('taster feedback: no report button for a guest', pg.get_by_role('button', name='Report this question').count() == 0)
         pg.get_by_role('button', name='Next').click(); pg.wait_for_timeout(120); answer_one(pg, 0); answer_one(pg, 0)
         pg.wait_for_selector('text=/You got \\d of 3/'); check('the taster ends after three questions and leads to the picker', pg.get_by_role('link', name='Pick a career').count() == 1)
+        pg.wait_for_timeout(400)
+        check('the first answer and the finished practice are each counted once, without cookies', sorted(sent) == [('first_answer_90s', False), ('practice_done', False)], str(sent))
+        ctx.clear_cookies()
 
         # Picker, the Compass in under 90 seconds, detail.
         pg.goto(BASE + '/careers'); pg.wait_for_selector('.big-row'); sheet(pg, 'careers')

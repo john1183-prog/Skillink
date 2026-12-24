@@ -5,6 +5,7 @@ import { initPwa, applyUpdate } from './core/pwa.js';
 import { loadUser, userReady } from './core/auth.js';
 import { STAFF_ROLES, STUDENT_ROLES, guardTarget, landingFor } from './shared/roles.js';
 import { flush } from './core/sync.js';
+import { sendWaiting, watchErrors } from './core/count.js';
 import { mountTabbar } from './ui/tabbar.js';
 import { toast } from './ui/toast.js';
 
@@ -76,6 +77,7 @@ initEffects();
 initPwa();
 
 window.addEventListener('online', () => {
+  sendWaiting();
   store.set({ online: true });
   flush();
 });
@@ -92,3 +94,5 @@ store.subscribe(offerUpdate);
 onNavigate(offerUpdate);
 
 start(document.getElementById('outlet'));
+watchErrors();
+sendWaiting();

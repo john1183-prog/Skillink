@@ -8,6 +8,7 @@ import { queue } from '../core/sync.js';
 import { isCorrect, pickSession, prepare } from '../shared/practice.js';
 import { loading, offlineBox, errorBox, stateBox } from '../ui/kit.js';
 import { toast } from '../ui/toast.js';
+import { count, firstAnswer } from '../core/count.js';
 
 const SIZE = 5;
 const TASTER = 3;
@@ -86,6 +87,7 @@ function run({ skillId, navigate, taster }) {
         const ok = isCorrect(q, response);
         session.results.push(ok);
         session.kinds.push(q.kind);
+        firstAnswer(performance.now());
         const at = Date.now();
         if (!taster) {
           await addAnswer(id, { id: q.id, ok, at, kind: q.kind });
@@ -122,6 +124,7 @@ function run({ skillId, navigate, taster }) {
 
     function summary() {
       const right = session.results.filter(Boolean).length;
+      count(navigator.onLine === false ? 'practice_done_offline' : 'practice_done');
       if (!taster) { clearSession(id); queue('practice_result', { examId: id, score: right, total }); }
       const again = async () => { session = null; await clearSession(id); go(); };
       show(top(id), h('div', { class: 'q-card' },

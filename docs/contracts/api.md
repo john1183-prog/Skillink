@@ -182,13 +182,13 @@ Response: 200 { ok, user }. Starts a session marked as staff that ends after 12 
 Errors: `invalid_code 400`
 
 ### POST /api/v1/events
-Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Planned for chat 13.
+Who: public (guest, candidate, recruiter, approved, reviewer, admin). Ownership: none. Built.
 
-Request: `{ name: one of the E18 names, browser?: family }`
+Request: `{ name: one of APP_EVENTS in server/events.js }`
 
-Response: 204. Counted by day, name and browser family. No user id, no cookie, no address.
+Response: 204. Counted by day, name and browser family (from the User-Agent). No user id, no cookie, no address kept.
 
-Errors: `bad_event 400`
+Errors: `bad_event 400`, `rate_limited 429`
 
 ### GET /api/v1/skills/:skillId/eligibility
 Who: candidate (candidate). Ownership: self. Built.
