@@ -27,6 +27,8 @@ import { addShortlist, approvedEmployer, getCandidate, listShortlist, removeShor
 import { createEmployer, employerBrief, getEmployer, patchEmployer } from './employers.js';
 import { exportMe } from './lib/export.js';
 import { logError } from './lib/log.js';
+import { dropSchoolCode, issueSchoolCode, removeSchoolEmail, schoolCooldownLeft, verifySchoolCode } from './school.js';
+import { isSchoolEmail } from '../web/js/shared/school.js';
 import { HttpError, clientIp, cookieHeader, parseCookies, readJson, readText, sameSiteWrite, sendJson } from './lib/http.js';
 
 export const COOKIE = 'skillink_sid';
@@ -40,7 +42,7 @@ const SYNC_TYPES = {
 };
 
 const STAFF = new Set(['reviewer', 'admin']);
-const publicUser = (u) => ({ id: u.id, email: u.email, role: u.role, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword) });
+const publicUser = (u) => ({ id: u.id, email: u.email, role: u.role, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword), schoolEmail: u.schoolEmail ?? null, identityLevel: u.identityLevel });
 const PASSWORD_MESSAGES = {
   too_short: 'Use at least 15 characters. A few ordinary words strung together work well.',
   too_long: 'That password is too long. Use 128 characters or fewer.',
@@ -217,6 +219,46 @@ export function createApi({ ctx, config, mailer, limiter }) {
 
     // Sets or changes the password. Allowed without the current one only for a first password, or
     // right after proving the email with a code (which is how "forgot password" works).
+    // ---- A school address (E140). ----
+    async schoolRequest(c) {
+      const { user } = needRole(c, 'candidate');
+      const email = normalizeEmail((await readJson(c.req, 4096)).email);
+      if (!email) throw new HttpError(400, 'invalid_email', 'That email does not look right.');
+      if (!isSchoolEmail(email)) throw new HttpError(400, 'not_school_email', 'Use an address from your school, such as one ending in .edu.ng.');
+      const wait = schoolCooldownLeft(ctx, user.id);
+      if (wait) throw new HttpError(429, 'cooldown', `Wait ${wait} seconds before asking again.`, { retryAfter: wait });
+      if (!limiter.allow(`req:ip:${clientIp(c.req, config)}`, config.limits.ipRequestsPerHour, HOUR)
+        || !limiter.allow(`school:user:${user.id}`, 5, HOUR) || !limiter.allow(`req:email:${email}`, 5, HOUR)) {
+        throw new HttpError(429, 'rate_limited', 'Too many codes requested. Try again in an hour.');
+      }
+      const code = issueSchoolCode(ctx, user.id, email);
+      try {
+        await mailer.send({ to: email, subject: `Your Skillink school code: ${code}`,
+          text: `Your code to verify this school address on Skillink is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.` });
+      } catch (err) {
+        dropSchoolCode(ctx, user.id);
+        logError('mail', err);
+        throw new HttpError(502, 'mail_failed', 'We could not send the email. Try again in a moment.');
+      }
+      sendJson(c.res, 200, { ok: true, expiresInSeconds: CODE_TTL_MS / 1000, resendInSeconds: RESEND_AFTER_MS / 1000 });
+    },
+
+    async schoolVerify(c) {
+      const { user } = needRole(c, 'candidate');
+      const body = await readJson(c.req, 4096);
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'invalid_code', 'Enter the 6-digit code.');
+      if (!limiter.allow(`verify:ip:${clientIp(c.req, config)}`, config.limits.ipVerifyPer10Min, 10 * MIN)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a few minutes.');
+      verifySchoolCode(ctx, user.id, code);
+      sendJson(c.res, 200, { ok: true, user: publicUser(rowToUser(ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(user.id))) });
+    },
+
+    schoolRemove(c) {
+      const { user } = needRole(c, 'candidate');
+      removeSchoolEmail(ctx, user.id);
+      sendJson(c.res, 200, { ok: true, user: publicUser(rowToUser(ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(user.id))) });
+    },
+
     async setPassword(c) {
       const { user, sessionId, via, createdAt } = need(c);
       const body = await readJson(c.req, 16_384);
@@ -605,6 +647,9 @@ export function createApi({ ctx, config, mailer, limiter }) {
     ['PATCH', '/api/v1/employer/jobs/:id', handlers.employerJobPatch],
     ['POST', '/api/v1/employer/jobs/:id/expire', handlers.employerJobExpire],
     ['GET', '/api/v1/me/export', handlers.meExport],
+    ['POST', '/api/v1/me/school-email', handlers.schoolRequest],
+    ['POST', '/api/v1/me/school-email/verify', handlers.schoolVerify],
+    ['DELETE', '/api/v1/me/school-email', handlers.schoolRemove],
     ['GET', '/api/v1/skills/:skillId/eligibility', handlers.examEligibility],
     ['POST', '/api/v1/attempts', handlers.attemptStart],
     ['GET', '/api/v1/attempts', handlers.attemptList],

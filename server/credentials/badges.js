@@ -2,6 +2,7 @@
 // final and passed (E54), once (a unique index), and a failed signing never loses a result: the sweep issues it later.
 // The token carries no name, email or user id (E78); the pages bind the name from the database.
 import { note } from '../lib/ledger.js';
+import { identityOf } from '../school.js';
 import { randomBytes } from 'node:crypto';
 import { audit } from '../lib/audit.js';
 import { HttpError } from '../lib/http.js';
@@ -51,7 +52,7 @@ export function issueForAttempt(ctx, attemptId) {
   try {
     const again = db.prepare('SELECT id FROM badges WHERE attempt_id = ?').get(a.id);
     if (again) { db.exec('ROLLBACK'); return again.id; }
-    const b = { id, skillId: a.skill_id, proofLevel: a.proof_level, identityLevel: 'email', bankVersion: a.bank_version, expiresAt: t + BADGE_POLICY.validDays * DAY };
+    const b = { id, skillId: a.skill_id, proofLevel: a.proof_level, identityLevel: identityOf(db.prepare('SELECT email, school_email FROM users WHERE id = ?').get(a.user_id)), bankVersion: a.bank_version, expiresAt: t + BADGE_POLICY.validDays * DAY };
     b.seq = Number(db.prepare('INSERT INTO badges (id, user_id, skill_id, attempt_id, proof_level, identity_level, bank_version, issued_at, expires_at, key_id, jws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(id, a.user_id, a.skill_id, a.id, b.proofLevel, b.identityLevel, b.bankVersion, t, b.expiresAt, signer.keyId, '').lastInsertRowid);
     db.prepare('UPDATE badges SET jws = ? WHERE seq = ?').run(sign(claims(b, skill), signer, t), b.seq);
@@ -87,24 +88,29 @@ export function issueMissing(ctx, userId = null) {
   return n;
 }
 
-// After a key leak: every unended badge signed by a compromised key is signed again from its database row, keeping its id,
-// position and dates, so withdrawn ones stay withdrawn. Does nothing until the server holds a key that is not compromised or retired.
-export function reissueCompromised(ctx) {
+// Signs a badge again from its database row, keeping its id, position and dates, so a withdrawn one stays withdrawn.
+// `changes` alters what it says. Returns false when there is no usable signer or the badge has ended.
+export function resignBadge(ctx, seq, changes, reason) {
   const { db, now, signer } = ctx;
-  if (!signer || !db.prepare('SELECT 1 FROM signing_keys WHERE key_id = ? AND retired_at IS NULL AND compromised_at IS NULL').get(signer.keyId)) return 0;
-  const rows = db.prepare('SELECT b.* FROM badges b JOIN signing_keys k ON k.key_id = b.key_id WHERE k.compromised_at IS NOT NULL AND b.expires_at > ? ORDER BY b.seq').all(now() + 1000);
-  const skills = loadContent().skills;
-  for (const r of rows) {
-    const t = now();
-    const b = { id: r.id, seq: r.seq, skillId: r.skill_id, proofLevel: r.proof_level, identityLevel: r.identity_level, bankVersion: r.bank_version, expiresAt: r.expires_at };
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      db.prepare('UPDATE badges SET jws = ?, key_id = ? WHERE seq = ?').run(sign(claims(b, skills.find((s) => s.id === r.skill_id)), signer, t), signer.keyId, r.seq);
-      audit(ctx, { actorId: null, actorRole: 'system', action: 'badge.reissued', subjectType: 'badge', subjectId: r.id, detail: { reason: 'key_compromised' } });
-      db.exec('COMMIT');
-    } catch (err) { db.exec('ROLLBACK'); throw err; }
-  }
-  return rows.length;
+  if (!signer || !db.prepare('SELECT 1 FROM signing_keys WHERE key_id = ? AND retired_at IS NULL AND compromised_at IS NULL').get(signer.keyId)) return false;
+  const r = db.prepare('SELECT * FROM badges WHERE seq = ? AND expires_at > ?').get(seq, now() + 1000);
+  if (!r) return false;
+  const b = { id: r.id, seq: r.seq, skillId: r.skill_id, proofLevel: r.proof_level, identityLevel: r.identity_level, bankVersion: r.bank_version, expiresAt: r.expires_at, ...changes };
+  const jws = sign(claims(b, loadContent().skills.find((s) => s.id === b.skillId)), signer, now());
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('UPDATE badges SET jws = ?, key_id = ?, identity_level = ? WHERE seq = ?').run(jws, signer.keyId, b.identityLevel, r.seq);
+    audit(ctx, { actorId: null, actorRole: 'system', action: 'badge.reissued', subjectType: 'badge', subjectId: r.id, detail: { reason } });
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  return true;
+}
+
+// After a key leak: every unended badge signed by a compromised key is signed again. Does nothing until the server holds
+// a key that is not compromised or retired.
+export function reissueCompromised(ctx) {
+  const rows = ctx.db.prepare('SELECT b.seq FROM badges b JOIN signing_keys k ON k.key_id = b.key_id WHERE k.compromised_at IS NOT NULL ORDER BY b.seq').all();
+  return rows.filter((r) => resignBadge(ctx, r.seq, {}, 'key_compromised')).length;
 }
 
 export function badgeIdForAttempt(ctx, a) {

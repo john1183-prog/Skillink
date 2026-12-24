@@ -25,6 +25,7 @@ export function pruneOld({ db, now }) {
       // Already unusable once past their end.
       sessions: run('DELETE FROM sessions WHERE expires_at < ?', t),
       loginCodes: run('DELETE FROM login_codes WHERE expires_at < ?', t),
+      schoolCodes: run('DELETE FROM school_codes WHERE expires_at < ?', t),
       staffCodes: run('DELETE FROM staff_codes WHERE expires_at < ?', t),
     };
     db.exec('COMMIT');

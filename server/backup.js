@@ -70,7 +70,8 @@ function replay(ctx, entries) {
         run("UPDATE badges SET revoked_at = ?, revoke_reason = 'Withdrawn by Skillink.' WHERE seq = ?", e.at, b.seq);
         logBadge(ctx, { badgeSeq: b.seq, badgeId: e.badge, event: 'revoked', actorRole: 'system', reason: 'restore' });
       }
-    } else if (e.kind === 'share') run('UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', e.at, e.share);
+    } else if (e.kind === 'school') run('UPDATE users SET school_email = NULL WHERE id = ?', e.user);
+    else if (e.kind === 'share') run('UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', e.at, e.share);
     else if (e.kind === 'visibility') run('UPDATE candidate_visibility SET discoverable = ?, shown_badge_ids = ? WHERE user_id = ?', e.discoverable ? 1 : 0, JSON.stringify(e.shown), e.user);
     else if (e.kind === 'block') run('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) SELECT u.id, m.id, ? FROM users u, employers m WHERE u.id = ? AND m.id = ?', e.at, e.user, e.employer);
     else if (e.kind === 'suspend') run("UPDATE employers SET state = 'suspended', reason = 'Suspended by Skillink.', updated_at = ? WHERE id = ? AND state = 'approved'", e.at, e.employer);
@@ -96,7 +97,7 @@ export function restore({ backupFile, key, dataDir, entries, now = Date.now }) {
       sound(db);
       replay(ctx, entries);
       // Sessions and codes ended after the backup would come back, so all of them end.
-      db.exec('DELETE FROM sessions; DELETE FROM login_codes; DELETE FROM staff_codes');
+      db.exec('DELETE FROM sessions; DELETE FROM login_codes; DELETE FROM staff_codes; DELETE FROM school_codes');
       // Badges made after the backup are lost with their records. Their numbers are never used again, and copies of them
       // read as withdrawn rather than as valid or as someone else's badge.
       const last = db.prepare("SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'badges'), 0) AS n").get().n;

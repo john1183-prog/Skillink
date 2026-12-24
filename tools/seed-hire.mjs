@@ -35,7 +35,10 @@ async function person(id, name, skills, { show = true, discoverable = true, scho
   // Choosing what to show is refused for a badge that no longer counts, so the choice is made first and the badge is changed after it.
   const r = await s.call('PUT', '/api/v1/me/visibility', { cookie, body: { discoverable, shownBadgeIds: show ? ids : [] } });
   if (r.status !== 200) throw new Error(`visibility for ${id}: ${r.status} ${r.text.slice(0, 200)}`);
-  if (school) s.app.db.prepare("UPDATE badges SET identity_level = 'school_email' WHERE user_id = ?").run(id);
+  if (school) {
+    s.app.db.prepare("UPDATE badges SET identity_level = 'school_email' WHERE user_id = ?").run(id);
+    s.app.db.prepare('UPDATE users SET school_email = ? WHERE id = ?').run(`${id}@futa.edu.ng`, id);
+  }
   if (ends !== null) s.app.db.prepare('UPDATE badges SET issued_at = MIN(issued_at, ? - 2 * 86400000), expires_at = ? WHERE user_id = ?').run(Date.now() + ends * DAY, Date.now() + ends * DAY, id); // the table wants issued before expires
   if (name) people[name] = id;
 }

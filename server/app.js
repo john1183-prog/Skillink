@@ -17,6 +17,7 @@ import { pruneShares } from './credentials/shares.js';
 import { pruneChecks } from './checks.js';
 import { pruneRecruiting } from './invites.js';
 import { pruneOld } from './retention.js';
+import { syncIdentity } from './school.js';
 import { LEDGER_NAME, fileLedger } from './lib/ledger.js';
 import { createPages } from './pages/public.js';
 
@@ -82,7 +83,7 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   const closingTimer = setInterval(runClosing, 60 * 1000);
   closingTimer.unref();
   // Badges owed (a signing problem never loses a result, so this catches up) and expired share links removed, at start and hourly.
-  const runCredentials = () => { try { reissueCompromised(ctx); issueMissing(ctx); pruneShares(ctx); pruneChecks(ctx); pruneRecruiting(ctx); } catch (err) { logError('credentials', err); } };
+  const runCredentials = () => { try { reissueCompromised(ctx); issueMissing(ctx); syncIdentity(ctx); pruneShares(ctx); pruneChecks(ctx); pruneRecruiting(ctx); } catch (err) { logError('credentials', err); } };
   runCredentials();
   // Its own job, so a fault here never stops badges being issued, and after them, so nothing owed a badge is removed first.
   const runRetention = () => { try { pruneOld(ctx); ctx.ledger?.prune(); } catch (err) { logError('retention', err); } };

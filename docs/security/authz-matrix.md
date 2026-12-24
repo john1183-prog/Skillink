@@ -35,6 +35,9 @@ Source: `server/contract.js`. A tick means the role may call the endpoint. Every
 | PATCH /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | POST /api/v1/me/password |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/me |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
+| POST /api/v1/me/school-email |  | ✓ |  |  |  |  | self |
+| POST /api/v1/me/school-email/verify |  | ✓ |  |  |  |  | self |
+| DELETE /api/v1/me/school-email |  | ✓ |  |  |  |  | self |
 | GET /api/v1/me/export |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | GET /api/v1/sessions |  | ✓ | ✓ | ✓ | ✓ | ✓ | self |
 | DELETE /api/v1/sessions/:id |  | ✓ | ✓ | ✓ | ✓ | ✓ | owner |

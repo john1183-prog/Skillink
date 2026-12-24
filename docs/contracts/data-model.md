@@ -18,7 +18,7 @@ CREATE TABLE users (
   created_at INTEGER NOT NULL,
   last_seen_at INTEGER NOT NULL
 , password_hash TEXT, role TEXT NOT NULL DEFAULT 'candidate'
-  CHECK (role IN ('candidate', 'recruiter', 'reviewer', 'admin', 'institution')), extra_time_pct INTEGER NOT NULL DEFAULT 0 CHECK (extra_time_pct IN (0, 25, 50, 100)))
+  CHECK (role IN ('candidate', 'recruiter', 'reviewer', 'admin', 'institution')), extra_time_pct INTEGER NOT NULL DEFAULT 0 CHECK (extra_time_pct IN (0, 25, 50, 100)), school_email TEXT)
 ```
 
 ```sql
@@ -392,6 +392,17 @@ CREATE TABLE recruiter_checks (
 )
 ```
 
+```sql
+CREATE TABLE school_codes (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER NOT NULL
+)
+```
+
 ## Indexes
 
 ```sql
@@ -426,6 +437,7 @@ CREATE UNIQUE INDEX badges_one_per_attempt ON badges(attempt_id)
 CREATE INDEX badge_log_position ON badge_log(badge_seq)
 CREATE INDEX recruiter_checks_by_recruiter ON recruiter_checks(recruiter_id, at DESC, id DESC)
 CREATE INDEX jobs_employer ON jobs(employer_id, listed_at)
+CREATE UNIQUE INDEX users_school_email ON users(school_email) WHERE school_email IS NOT NULL
 ```
 
 ## Triggers

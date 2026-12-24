@@ -1,3 +1,4 @@
+import { isSchoolEmail } from '../../web/js/shared/school.js';
 import { note } from './ledger.js';
 import { eraseBadgesOf } from '../credentials/log.js';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
@@ -263,6 +264,8 @@ export function rowToUser(row) {
     profile: JSON.parse(row.profile || '{}'),
     createdAt: row.created_at,
     hasPassword: Boolean(row.password_hash),
+    schoolEmail: row.school_email ?? null,
+    identityLevel: row.school_email || isSchoolEmail(row.email) ? 'school_email' : 'email',
   };
 }
 

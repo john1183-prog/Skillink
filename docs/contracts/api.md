@@ -100,6 +100,33 @@ Response: 200 { ok }. Deletes the account and everything of the person (docs/sec
 
 Errors: only the common ones
 
+### POST /api/v1/me/school-email
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: `{ email }`
+
+Response: 200 { ok, expiresInSeconds, resendInSeconds }. Emails a code to the school address.
+
+Errors: `invalid_email 400`, `not_school_email 400`, `cooldown 429`, `rate_limited 429`, `mail_failed 502`
+
+### POST /api/v1/me/school-email/verify
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: `{ code }`
+
+Response: 200 { ok, user }. Badges that have not ended are signed again with the school level.
+
+Errors: `invalid_code 400`, `expired 410`, `school_email_taken 409`, `rate_limited 429`
+
+### DELETE /api/v1/me/school-email
+Who: candidate (candidate). Ownership: self. Built.
+
+Request: none
+
+Response: 200 { ok, user }
+
+Errors: only the common ones
+
 ### GET /api/v1/me/export
 Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Built.
 

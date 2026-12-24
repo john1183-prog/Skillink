@@ -15,7 +15,7 @@ export function exportMe({ db, now }, user) {
   const subjects = [user.id, ...ids, ...badgeIds, ...(employer ? [employer.id] : [])];
   return {
     about: { generatedAt: now(), note: 'Everything Skillink holds about this account. It leaves out your password hash and sign-in tokens, other people\u2019s data, and staff names. Backups and logs age out on their own (see the Privacy page).' },
-    account: { id: u.id, email: u.email, role: u.role, profile: json(u.profile, {}), createdAt: u.created_at, lastSeenAt: u.last_seen_at, hasPassword: Boolean(u.password_hash), extraTimePercent: u.extra_time_pct },
+    account: { id: u.id, email: u.email, role: u.role, profile: json(u.profile, {}), createdAt: u.created_at, lastSeenAt: u.last_seen_at, schoolEmail: u.school_email, hasPassword: Boolean(u.password_hash), extraTimePercent: u.extra_time_pct },
     devices: all('SELECT created_at, last_seen_at, expires_at, user_agent FROM sessions WHERE user_id = ? ORDER BY created_at', user.id).map((s) => ({ signedInAt: s.created_at, lastSeenAt: s.last_seen_at, endsAt: s.expires_at, device: s.user_agent })),
     practice: all('SELECT type, payload, client_at, received_at FROM sync_items WHERE user_id = ? ORDER BY client_at', user.id).map((r) => ({ type: r.type, payload: json(r.payload), clientAt: r.client_at, receivedAt: r.received_at })),
     exams: attempts.map((a) => ({

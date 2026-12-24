@@ -58,6 +58,21 @@ try:
         check('candidate cannot open /hire', pg.url == BASE + '/', pg.url)
         c.close()
 
+        # 1b. the student verifies a school address on the account screen (E140)
+        c = ctx(); pg = c.new_page()
+        sign_in(pg, '/signin', 'pupil@example.com')
+        pg.goto(BASE + '/settings'); pg.get_by_label('School email').fill('pupil@gmail.com'); pg.get_by_role('button', name='Send code').click()
+        pg.wait_for_function("() => [...document.querySelectorAll('.err')].some((e) => e.textContent.includes('.edu.ng'))")
+        check('a personal address is refused with a reason', True)
+        pg.get_by_label('School email').fill('pupil@futa.edu.ng'); pg.get_by_role('button', name='Send code').click()
+        pg.locator('#school-code').wait_for(); pg.locator('#school-code').fill(last_code('pupil@futa.edu.ng')); pg.get_by_role('button', name='Confirm').click()
+        pg.get_by_role('button', name='Remove school address').wait_for()
+        check('the verified address and what it gives are shown', 'pupil@futa.edu.ng' in pg.locator('.account').inner_text() and 'School email verified' in pg.locator('.account').inner_text())
+        pg.screenshot(path=f'{OUT}/school-email.png', full_page=True)
+        pg.get_by_role('button', name='Remove school address').click(); pg.get_by_label('School email').wait_for()
+        check('removing it brings the form back', 'pupil@futa.edu.ng' not in pg.locator('.account').inner_text())
+        c.close()
+
         # 2. a recruiter signs in at the recruiter door
         c = ctx(); pg = c.new_page()
         pg.goto(BASE + '/hire/signin'); pg.wait_for_selector('h1')

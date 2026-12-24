@@ -17,7 +17,7 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 
 ## Still to build (found by an audit on 24 Dec; none needs hosting)
 - [ ] Usage counts: `POST /api/v1/events` (E18) is not built
-- [ ] School email verification: recruiters can filter on it, but no badge can ever have it
+- [x] School email verification (E140, `test/school-email.test.js`)
 - [ ] Text sizes in rem, so a phone's larger-text setting works (E77)
 - [ ] Staff code email with its own wording and the support address
 - [ ] Strict-Transport-Security sent over HTTPS

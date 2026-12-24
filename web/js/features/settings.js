@@ -6,6 +6,7 @@ import { setEffects } from '../core/effects.js';
 import { promptInstall } from '../core/pwa.js';
 import { band } from '../ui/band.js';
 import { toast } from '../ui/toast.js';
+import { schoolEmail } from '../ui/school.js';
 
 const MODES = [
   ['auto', 'Auto', 'Turns glass blur off on low-memory phones and in data saver.'],
@@ -78,6 +79,7 @@ export default async function settings({ navigate }) {
         h('a', { class: 'btn ghost', href: '/profile' }, 'Edit profile'),
         h('a', { class: 'btn ghost', href: '/password' }, s.user.hasPassword ? 'Change password' : 'Set a password'),
         h('button', { class: 'btn ghost', type: 'button', onclick: async () => { await signOut(); toast('Signed out.'); } }, 'Sign out')),
+      ...(s.user.role === 'candidate' ? [h('h3', { class: 'sub' }, 'School email'), schoolEmail(s.user)] : []),
       h('h3', { class: 'sub' }, 'Signed-in devices'),
       devices,
       h('div', { class: 'actions' }, save, remove));
