@@ -21,10 +21,19 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [x] Text follows the phone's size setting; screens checked at twice the size (E77, E142, `tools/a11y.py`)
 - [x] Staff code email has its own wording; code emails give the support address once `SUPPORT_EMAIL` is set
 - [x] Strict-Transport-Security sent over HTTPS
-- [ ] Content screens checked in Firefox and WebKit (`tools/content.py`)
+- [x] Content screens checked in Firefox and WebKit (`tools/content.py`, CI on 006da71)
 - [x] Resend's retention period and storage country written into `docs/security/personal-data.md`
 - [x] Reviewer notes: kept with the question's history, never about a person (recorded in the inventory)
 - [x] Landing page: carries no figures to re-check (24 Dec)
+
+## Security gates of section 14 (pilot)
+- [x] Authorisation matrix green (`test/authz.test.js`)
+- [x] Rate limits kept in the database, so a restart does not reset them
+- [x] Headers and content policy checked by tests (`test/server.test.js`, `test/pages.test.js`)
+- [x] Staff need a second step, a code by email
+- [ ] Backups running and one restore drill on the real server
+- [ ] Full history scanned for secrets again just before the pilot
+- [ ] Node pinned to a patched release on the server (`.nvmrc`), checked at deploy
 
 ## Needs hosting
 - [ ] Server chosen and set up with TLS; `vercel.json` sends the server's paths to it
