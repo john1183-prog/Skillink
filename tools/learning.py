@@ -99,6 +99,7 @@ try:
 
         # Usage counts (E18): record what is sent. A cookie is planted so that leaving it off can be seen.
         ctx.add_cookies([{'name': 'skillink_sid', 'value': 'planted', 'url': BASE}])
+        answered = []; pg.on('response', lambda r: answered.append(r.status) if r.url.endswith('/api/v1/events') else None)
         sent = []; pg.on('request', lambda r: sent.append((r.post_data_json['name'], 'cookie' in r.all_headers())) if r.url.endswith('/api/v1/events') else None)
 
         # Landing, then the taster: a first practice answer in 3 taps.
@@ -115,6 +116,7 @@ try:
         pg.wait_for_selector('text=/You got \\d of 3/'); check('the taster ends after three questions and leads to the picker', pg.get_by_role('link', name='Pick a career').count() == 1)
         pg.wait_for_timeout(400)
         check('the first answer and the finished practice are each counted once, without cookies', sorted(sent) == [('first_answer_90s', False), ('practice_done', False)], str(sent))
+        check('the server takes the counts from a real browser', answered == [204, 204], str(answered))
         ctx.clear_cookies()
 
         # Picker, the Compass in under 90 seconds, detail.
