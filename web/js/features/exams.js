@@ -13,7 +13,7 @@ export default async function exams() {
   const rest = s.catalog.skills.filter((k) => !mine.some((m) => m.id === k.id));
   const row = (k, state) => h('a', { class: 'big-row', href: '/skills/' + k.id }, h('div', { class: 'grow' }, h('b', null, k.name), h('span', { class: 'sub-line' }, k.summary)), state ? stateTag(state) : null);
   const el = shell(
-    h('p', { class: 'muted' }, 'Practice works offline and needs no account. Badge exams need internet and an account, and open in an upcoming update.'),
+    h('p', { class: 'muted' }, 'Practice works offline and needs no account. Badge exams need internet and an account.'),
     s.rm ? h('div', { class: 'rows' }, mine.map((k) => row(k, k.state)))
       : stateBox('empty', 'Pick a career first', 'We will show the skills it needs, in the order to learn them.', h('a', { class: 'btn', href: '/careers' }, 'Pick a career')),
     rest.length ? h('h2', { class: 'sub' }, s.rm ? 'More skills' : 'All skills') : null,

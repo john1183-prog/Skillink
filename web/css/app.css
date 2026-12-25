@@ -409,3 +409,18 @@ ul.plain { margin: 12px 0 0; padding-left: 22px; list-style: disc; } ul.plain li
 .big-row .grow { overflow-wrap: anywhere; }
 .invite > :empty { margin: 0; }
 .sheet h1 { overflow-wrap: anywhere; }
+
+/* Landing first screen. */
+body:has(.land) .tabbar { display: none; }
+.doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; margin-top: 24px; }
+.doors > div { display: flex; flex-direction: column; gap: 8px; }
+.doors .btn { justify-content: center; }
+.doors .btn.ghost { color: var(--on-ink); border-color: var(--on-ink-soft); }
+.doors .under { min-height: 44px; display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: underline; }
+.how { background: var(--paper); color: var(--text); border-radius: var(--r-sheet); padding: 20px; }
+.how h2 { font-size: 1.25rem; }
+.land .how .steps { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 14px; }
+.proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px; align-items: start; }
+.proof .passport { border: 1px solid var(--paper-line); }
+.land > footer.land-foot { padding-bottom: 40px; }
+@media (prefers-reduced-motion: reduce) { .scroll-in { animation: none; } }
