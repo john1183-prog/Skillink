@@ -24,7 +24,13 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [x] Content screens checked in Firefox and WebKit (`tools/content.py`, CI on 006da71)
 - [x] Resend's retention period and storage country written into `docs/security/personal-data.md`
 - [x] Reviewer notes: kept with the question's history, never about a person (recorded in the inventory)
-- [x] Landing page: carries no figures to re-check (24 Dec)
+- [ ] Landing page figures from the strategy PDF were never added (corrected 25 Dec). The owner supplies the exact sentences and sources, or drops them
+
+## Still open from the backlog (checked against the code, 25 Dec)
+- [ ] **No exam questions exist.** `content/seed` holds 16 data analyst samples, all practice. Each of the 13 skills needs about 40 exam questions (30 at least) and some practice ones, approved by a reviewer who did not write them
+- [ ] The badge screen shows no badge code or `/b/` link. The owner decides first: such a link cannot be switched off without withdrawing the badge
+- [ ] No learning link for troubleshooting or customer support. The statistics link is an archived page (review by 31 March 2027)
+- [ ] Extra time can be set only on the exam start screen, not in Settings
 
 ## Security gates of section 14 (pilot)
 - [x] Authorisation matrix green (`test/authz.test.js`)
@@ -37,7 +43,7 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 
 ## Needs hosting
 - [ ] Server chosen and set up with TLS; `vercel.json` sends the server's paths to it
-- [ ] Deploy check: every public page, sign-in by email, one whole exam, one share link
+- [ ] Deploy check: every public page, sign-in by email, one whole exam, one share link, `PUBLIC_URL` set (then required in code), and a link preview seen in WhatsApp
 - [ ] Load test on the real host, both forms (`docs/testing/load.md`)
 - [ ] Backups scheduled and copied to another provider; one timed restore (`docs/security/backups.md`)
 - [ ] Monitoring and error logs (`docs/launch/monitoring.md`)
@@ -49,13 +55,13 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [ ] Lawyer chosen and business registered (P2); a backup person for incidents
 - [ ] Incident plan rehearsed once
 - [ ] Secrets made and stored: `SERVER_SECRET`, `SKILLINK_SIGNING_KEY`, `BACKUP_KEY`
-- [ ] A support address chosen and set as `SUPPORT_EMAIL`
+- [ ] Set `SUPPORT_EMAIL=skillink01@gmail.com` on the server (address approved 15 Dec)
 - [ ] Screen-reader checklist on real phones (`docs/testing/screen-reader-checklist.md`)
 - [ ] Browser checks on a basic Android phone and an iPhone
 - [ ] Usability round: 5 people, including poor eyesight, a basic phone, an iPhone and a recruiter
 - [ ] External security test, findings fixed
 - [ ] Lawyer has read privacy, terms, the data inventory and incident messages
 - [ ] Enough approved exam questions for every exam offered
-- [ ] Contact address for reports and incidents published
+- [x] Contact address for reports and incidents published (skillink01@gmail.com, on Help)
 
 Signed: ______  Date: ______
