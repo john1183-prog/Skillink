@@ -57,6 +57,7 @@ export default function result({ params }) {
     if (r.status === 0) return sheet.replaceChildren(stateBox('offline', 'You are offline', 'Your result is kept safe on our side. Reconnect to see it.'));
     if (r.status === 404) return sheet.replaceChildren(stateBox('error', 'We could not find that exam', 'It may belong to another account.', home));
     if (r.status === 409) return sheet.replaceChildren(h('p', null, 'This exam is still open.'), h('div', { class: 'actions' }, h('a', { class: 'btn sun', href: '/exam/run/' + id }, 'Go back to the exam')));
+    if (r.status === 401) return sheet.replaceChildren(stateBox('empty', 'Sign in to see your result', 'Results belong to your account.', h('a', { class: 'btn', href: '/signin?next=/exam/result/' + id }, 'Sign in')));
     if (!r.ok) return sheet.replaceChildren(stateBox('error', 'That did not work', 'Try again in a moment.', h('button', { class: 'btn ghost', onclick: load }, 'Try again')));
     clearOpenExam(); dropRun(id); // it is over: nothing of it needs to stay on this phone
     paint(r.data);

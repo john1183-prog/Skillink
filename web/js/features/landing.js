@@ -1,7 +1,7 @@
 import { h } from '../core/dom.js';
 import { stateTag, penNumber } from '../ui/kit.js';
 
-// Landing (web visitor). The first screen answers what this is, which door is yours and what happens next.
+// Landing: what, which door, what next.
 export default function landing() {
   const link = (label, href, cls) => h('a', { class: cls, href }, label);
   const door = (who, ...links) => h('div', null, h('b', null, who), ...links);

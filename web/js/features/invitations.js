@@ -1,7 +1,7 @@
 import { h } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
-import { loading, offlineBox } from '../ui/kit.js';
+import { loading, offlineBox, stateBox } from '../ui/kit.js';
 import { dateOf } from '../shared/badges.js';
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
@@ -95,6 +95,7 @@ export default function invitations() {
     const r = await api('/api/v1/me/invites');
     if (dead) return;
     if (r.status === 0) return sheet.replaceChildren(h('h1', null, 'Invitations'), offlineBox('Your invitations are not kept on this phone.', 'Connect to the internet to see them.'));
+    if (r.status === 401) return sheet.replaceChildren(h('h1', null, 'Invitations'), stateBox('empty', 'Sign in first', 'Invitations belong to your account.', h('a', { class: 'btn', href: '/signin?next=/passport/invitations' }, 'Sign in')));
     if (!r.ok) return sheet.replaceChildren(h('h1', null, 'Invitations'), h('p', { class: 'err', role: 'alert' }, r.data?.error?.message || 'Your invitations did not load.'));
     items = r.data.items; next = r.data.next; paint();
   }

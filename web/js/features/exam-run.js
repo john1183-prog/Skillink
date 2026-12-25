@@ -172,6 +172,8 @@ export default function runner({ params, navigate }) {
       mergeServer(run, at.answers);
     } else if (res.status === 404) return el.replaceChildren(stateBox('error', 'We could not find that exam', 'It may belong to another account.', h('a', { class: 'btn ghost', href: '/' }, 'Home')));
     else if (local) run = local;
+    else if (res.status === 401) return el.replaceChildren(stateBox('empty', 'Sign in to carry on', 'You were signed out. The exam clock is still running.', h('a', { class: 'btn', href: '/signin?next=/exam/run/' + id }, 'Sign in')));
+    else if (res.status) return el.replaceChildren(stateBox('error', 'That did not load', 'Try again in a moment.', h('button', { class: 'btn ghost', onclick: () => location.reload() }, 'Try again')));
     else return el.replaceChildren(stateBox('offline', 'You are offline', 'This exam is open on our side but not saved on this phone yet. Reconnect to carry on.', h('button', { class: 'btn ghost', onclick: () => navigate('/exam/run/' + id, { replace: true }) }, 'Try again')));
     await persist(); await setOpenExam(id, run.skillId, run.deadlineAt + run.graceMs - run.offset);
     if (!dead) begin();
