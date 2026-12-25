@@ -71,7 +71,7 @@ export const PRIVACY = {
 <li><strong>Staff</strong>, only to do a stated job: deciding a hold, a contest or a report, or checking an employer. Every staff action is written to a log, and the staff screens never show an email address.</li>
 <li><strong>Approved recruiters</strong>, only while you are findable and have not blocked them, and only your name and the badges you chose.</li>
 <li><strong>Anyone with a link you shared</strong>, the badges you chose and your name.</li>
-<li><strong>Our email provider</strong> (Resend), which delivers sign-in codes and invitations for us, and the companies that host and back up our service.</li>
+<li><strong>Our email provider</strong> (Resend), which delivers sign-in codes and invitations for us and keeps its records of those emails for 30 days in the United States, and the companies that host and back up our service.</li>
 </ul>
 <h2>How long we keep it</h2>
 <ul>

@@ -61,6 +61,7 @@ const compile = (path) => {
 
 export function createApi({ ctx, config, mailer, limiter }) {
   const secure = config.secureCookies;
+  const help = config.supportEmail ? `\n\nNeed help? Write to ${config.supportEmail}.` : '';
   const sessionCookie = (token) => cookieHeader(COOKIE, token, { maxAge: SESSION_TTL_MS / 1000, secure });
   const staffCookie = (token) => cookieHeader(COOKIE, token, { maxAge: STAFF_SESSION_TTL_MS / 1000, secure });
   const clearCookie = () => cookieHeader(COOKIE, '', { maxAge: 0, secure });
@@ -99,7 +100,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
         await mailer.send({
           to: email,
           subject: `Your Skillink code: ${issued.code}`,
-          text: `Your Skillink sign-in code is ${issued.code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.`,
+          text: `Your Skillink sign-in code is ${issued.code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.${help}`,
         });
       } catch (err) {
         dropCode(ctx, email);
@@ -189,7 +190,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
         await mailer.send({
           to: email,
           subject: `Your Skillink staff code: ${code}`,
-          text: `Your Skillink staff sign-in code is ${code}.\n\nIt expires in 10 minutes. If you did not just enter your password, tell the team: someone else may know it.`,
+          text: `Your Skillink staff sign-in code is ${code}.\n\nIt expires in 10 minutes. If you did not just enter your password, tell the team: someone else may know it.${help}`,
         });
       } catch (err) {
         dropStaffCode(ctx, row.id);
@@ -236,7 +237,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
       const code = issueSchoolCode(ctx, user.id, email);
       try {
         await mailer.send({ to: email, subject: `Your Skillink school code: ${code}`,
-          text: `Your code to verify this school address on Skillink is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.` });
+          text: `Your code to verify this school address on Skillink is ${code}.\n\nIt expires in 10 minutes. If you did not ask for it, you can ignore this email.${help}` });
       } catch (err) {
         dropSchoolCode(ctx, user.id);
         logError('mail', err);

@@ -19,12 +19,12 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [x] Usage counts (E18, `test/events.test.js`, `scripts/counts.js`)
 - [x] School email verification (E140, `test/school-email.test.js`)
 - [x] Text follows the phone's size setting; screens checked at twice the size (E77, E142, `tools/a11y.py`)
-- [ ] Staff code email with its own wording and the support address
-- [ ] Strict-Transport-Security sent over HTTPS
+- [x] Staff code email has its own wording; code emails give the support address once `SUPPORT_EMAIL` is set
+- [x] Strict-Transport-Security sent over HTTPS
 - [ ] Content screens checked in Firefox and WebKit (`tools/content.py`)
-- [ ] Resend's retention period written into `docs/security/personal-data.md`
-- [ ] Review how long reviewer notes are kept
-- [ ] Re-check the landing page figures and their sources
+- [x] Resend's retention period and storage country written into `docs/security/personal-data.md`
+- [x] Reviewer notes: kept with the question's history, never about a person (recorded in the inventory)
+- [x] Landing page: carries no figures to re-check (24 Dec)
 
 ## Needs hosting
 - [ ] Server chosen and set up with TLS; `vercel.json` sends the server's paths to it
@@ -40,6 +40,7 @@ Nothing is ticked without evidence: a commit, a date and a result, or a name of 
 - [ ] Lawyer chosen and business registered (P2); a backup person for incidents
 - [ ] Incident plan rehearsed once
 - [ ] Secrets made and stored: `SERVER_SECRET`, `SKILLINK_SIGNING_KEY`, `BACKUP_KEY`
+- [ ] A support address chosen and set as `SUPPORT_EMAIL`
 - [ ] Screen-reader checklist on real phones (`docs/testing/screen-reader-checklist.md`)
 - [ ] Browser checks on a basic Android phone and an iPhone
 - [ ] Usability round: 5 people, including poor eyesight, a basic phone, an iPhone and a recruiter

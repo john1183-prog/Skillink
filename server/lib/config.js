@@ -18,6 +18,8 @@ export function loadConfig(env = process.env) {
     devInbox: env.DEV_INBOX === '1',
     // The private signing key, a JWK as JSON (scripts/make-signing-key.js makes one). Never stored in the database or the repo.
     signingKey: env.SKILLINK_SIGNING_KEY || '',
+    // Where people write for help. Optional until the owner names one; emails that carry a code then say so.
+    supportEmail: env.SUPPORT_EMAIL || '',
     // The address people open, for share links, for example https://skillink.example. Optional: without it links are returned as paths.
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     // Per-address limits do the real protecting. Per-IP limits stay generous because campuses and

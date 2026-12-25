@@ -158,6 +158,8 @@ export function createApp(config, { now = Date.now, dbFile, scrypt = SCRYPT, mai
   }
 
   async function handler(req, res) {
+    // Production is served over HTTPS only: a browser that has been once never tries plain HTTP again.
+    if (config.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     try {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname.startsWith('/api/') || PUBLIC_DOCS.has(url.pathname)) return await api(req, res, url);

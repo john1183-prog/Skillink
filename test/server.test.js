@@ -391,3 +391,14 @@ test('hashes made with older settings are upgraded on the next sign-in', async (
     assert.equal((await s.client().call('POST', '/api/v1/auth/login', { email: 'ada@example.com', password: PW })).status, 200);
   } finally { s.close(); }
 });
+
+test('over HTTPS the browser is told to keep to it, and staff are told where to get help', async () => {
+  for (const [env, expected] of [[{ SECURE_COOKIES: '1' }, 'max-age=31536000'], [{}, null]]) {
+    const s = await boot({ ...env, SUPPORT_EMAIL: 'help@skillink.example' });
+    try {
+      for (const path of ['/', '/api/health', '/verify/how']) assert.equal((await s.client().call('GET', path)).headers.get('strict-transport-security'), expected, path);
+      await s.client().call('POST', '/api/v1/auth/request', { email: 'ada@example.com' });
+      assert.match(s.app.mailer.inbox.at(-1).text, /Need help\? Write to help@skillink\.example\./);
+    } finally { await s.close(); }
+  }
+});

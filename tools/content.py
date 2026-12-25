@@ -63,7 +63,7 @@ try:
     pw = staff('rev@example.com', 'reviewer')
     subprocess.run(['node', 'scripts/seed-content.js'], env=env, check=True, capture_output=True)
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = getattr(p, sys.argv[1] if len(sys.argv) > 1 else 'chromium').launch()  # Chromium in `flows`; the others in CI
         c = b.new_context(viewport={'width': 390, 'height': 900}); pg = c.new_page()
         pg.goto(BASE + '/staff'); pg.wait_for_selector('h1')
         pg.get_by_label('Email').fill('rev@example.com'); pg.locator('#password').fill(pw)

@@ -38,7 +38,8 @@ Deleting an account (`DELETE /me`) removes every row in the "removed with the ac
 | Usage counts | `event_counts` | nobody in particular | see what is used and what fails (E18) | the builder | 24 months; day, name and browser family only | nothing to remove |
 | Withdrawal list | `withdrawals.jsonl`, beside the database and with the backups | people who deleted or withdrew something | repeat it after a restore (E137) | the builder | 40 days; random ids and times only | the id of the deleted account stays for 40 days |
 | Backups | encrypted snapshots, different provider | everyone | recover from loss | the builder | 35 days | ages out |
-| Email provider records | Resend (processor) | everyone we email | deliver codes and invites | the builder, the provider | the provider\u2019s own period (check it, backlog) | request deletion from the provider |
+| Email provider records | Resend (processor) | everyone we email | deliver codes and invites | the builder, the provider | 30 days of email and log data on the self-serve plans, stored in the United States (resend.com/security/gdpr, read 24 Dec 2026) | request deletion from the provider |
+| Question review notes | `item_reviews.note` | reviewers; should name nobody else | record why a question was passed or sent back, and tell its author | staff, the author | as long as the question's history; never write about a person in one | the note stays with the question, with the writer's random id |
 
 ## Never collected
 Phone numbers, home addresses, government ids, photographs, and any marker that follows a person across sites. Share-link opens record a time only. Analytics are counts by day, event and browser family.
