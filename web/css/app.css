@@ -235,6 +235,7 @@ table.grid { width: 100%; min-width: 520px; border-collapse: collapse; font-size
 table.grid.errors { min-width: 0; }
 .grid.errors td:last-child { overflow-wrap: anywhere; }
 .grid.errors th:nth-child(-n+2), .grid.errors td:nth-child(-n+2) { white-space: nowrap; }
+.grid.audit td:first-child { white-space: nowrap; }
 
 /* ---- Learning surface (chat 6): paper, pen and ink. Sun is a highlight on study screens only, never text on cream. ---- */
 :root { --sun: #f5b83d; --sun-edge: #b97f08; --on-sun: #1b2230; }

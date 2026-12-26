@@ -21,7 +21,7 @@ export default async function staffAudit({ navigate }) {
     const a = h('a', { href: URL.createObjectURL(await r.blob()), download: 'skillink-audit.csv' });
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } }, 'Download as a spreadsheet');
-  const table = h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Audit log' }, h('table', null, h('thead', null, h('tr', null, ['When (UTC)', 'Who', 'Action', 'About', 'Details'].map((c) => h('th', { scope: 'col' }, c)))), rows));
+  const table = h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Audit log' }, h('table', { class: 'grid audit' }, h('thead', null, h('tr', null, ['When (UTC)', 'Who', 'Action', 'About', 'Details'].map((c) => h('th', { scope: 'col' }, c)))), rows));
   const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Audit log'), staffNav('/staff/audit'), h('div', { class: 'staff-item' }, l1, l2, l3, h('div', { class: 'actions' }, go, csv)), msg, table, more);
   async function load(cursor) {
     msg.textContent = 'Loading…';
