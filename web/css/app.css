@@ -145,7 +145,7 @@ math { margin: 14px 0 18px; font-size: 1.5rem; }
 .code { margin-top: 20px; min-height: 60px; text-align: center; font: 600 1.75rem var(--font-ui); letter-spacing: 0.5em; text-indent: 0.5em; }
 .err { min-height: 1.5em; margin-top: 10px; color: var(--bad); font-size: 0.875rem; }
 .sheet form .btn { width: 100%; margin-top: 16px; }
-.links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.links { align-items: center; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .link { min-height: var(--tap); padding: 0 8px; border: 0; background: none; color: var(--ink); font: 500 0.875rem var(--font-ui); text-decoration: underline; cursor: pointer; }
 .link[disabled] { color: var(--text-2); text-decoration: none; cursor: default; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
@@ -287,7 +287,9 @@ body[data-paper="cream"] .sheet { background-image: url(/img/grain.png); backgro
 
 /* Student screens */
 .band .chip.on { background: var(--sun); color: var(--on-sun); border-color: var(--sun); }
-.big-row { display: flex; align-items: center; gap: 14px; padding: 16px 0; min-height: 72px; border-bottom: 1px solid var(--paper-line); text-decoration: none; color: inherit; }
+.big-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-top: 10px; min-height: 72px; border: 1px solid var(--paper-line); border-radius: var(--r-ctl); background: rgba(255, 255, 255, 0.55); text-decoration: none; color: inherit; }
+a.big-row::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border: solid var(--ink-soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+a.big-row:hover { border-color: var(--ink); }
 .big-row .grow { flex: 1; min-width: 0; }
 .big-row b { display: block; font: 600 1.1875rem var(--font-paper); }
 .big-row span.sub-line { display: block; color: var(--text-3); font-size: 0.9375rem; }
@@ -414,3 +416,17 @@ body:has(.land) .tabbar { display: none; }
 .proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px; align-items: start; }
 .proof .passport { border: 1px solid var(--paper-line); }
 .land > footer.land-foot { padding-bottom: 40px; }
+
+.sample > * { max-width: 40rem; margin-left: auto; margin-right: auto; }
+/* Reveal on scroll, only for people who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    html:not([data-effects="reduced"]) .scroll-in { animation: rise 0.8s both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+  }
+}
+/* Wide screens: the tab bar becomes a side menu beside the sheet, so it covers nothing. */
+@media (min-width: 1024px) {
+  .tabbar { left: calc(50% - 472px); transform: none; top: 96px; bottom: auto; width: 96px; height: auto; flex-direction: column; gap: 4px; padding: 10px 0; }
+  .tabbar.five a { flex: none; }
+  html { scroll-padding-bottom: 16px; }
+}

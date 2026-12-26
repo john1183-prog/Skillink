@@ -5,6 +5,9 @@ import { stateTag, penNumber } from '../ui/kit.js';
 export default function landing() {
   const link = (label, href, cls) => h('a', { class: cls, href }, label);
   const door = (who, ...links) => h('div', null, h('b', null, who), ...links);
+  const tryLink = link('Try one question', '/try', 'under');
+  const trial = h('section', { class: 'band-sec sample', hidden: true });
+  import('./sample.js').then((m) => m.default(trial)).then((found) => { if (!found) tryLink.remove(); }).catch(() => {});
   const el = h('div', { class: 'land' },
     h('header', { class: 'hero' },
       h('div', { class: 'band-row' }, h('div', { class: 'brand' }, 'Skillink'), h('div', { class: 'band-actions' }, link('Sign in', '/signin', 'chip'))),
@@ -13,7 +16,7 @@ export default function landing() {
           h('h1', { class: 'rise' }, 'Prove your skills to employers'),
           h('p', { class: 'lead' }, 'Practise free, pass a short online exam, then send one link that shows what you passed.'),
           h('div', { class: 'doors' },
-            door('Learning or job hunting', link('Pick a career', '/careers', 'btn sun'), link('Try one question', '/try', 'under')),
+            door('Learning or job hunting', link('Pick a career', '/careers', 'btn sun'), tryLink),
             door('Hiring', link('Check a badge', '/verify', 'btn ghost'), link('Recruiter sign in', '/hire/signin', 'under')))),
         h('div', { class: 'how' },
           h('h2', null, 'How it works'),
@@ -21,7 +24,8 @@ export default function landing() {
             step(1, 'Practise', 'Free short questions, with the reason for every answer. Works offline.'),
             step(2, 'Pass an exam', 'A short online quiz. No sign-up until you take it.'),
             step(3, 'Share your passport', 'Send a link or print it. An employer checks it without an account.'))))),
-    h('section', { class: 'band-sec proof' },
+    trial,
+    h('section', { class: 'band-sec proof scroll-in' },
       h('div', { class: 'passport' },
         h('p', { class: 'muted' }, 'Example passport, not a real person'),
         h('h2', null, 'Amara Okafor'),

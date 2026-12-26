@@ -25,14 +25,20 @@ export default function runner({ params, navigate }) {
   function paintBanner() {
     const phase = phaseAt(now(), run.deadlineAt, run.graceMs);
     let cat = '', msg = '';
-    if (phase === 'over') { cat = 'over'; msg = 'Time and the upload window are over. Answers that only reached this phone can no longer be counted. Reconnect to see your result.'; }
+    if (signedOut) { cat = 'auth'; msg = 'You were signed out. Your answers are saved on this phone. Sign in to send them. '; }
+    else if (phase === 'over') { cat = 'over'; msg = 'Time and the upload window are over. Answers that only reached this phone can no longer be counted. Reconnect to see your result.'; }
     else if (phase === 'grace') { cat = offline() ? 'grace-off' : 'grace'; msg = offline() ? `Time is up. Reconnect within ${clock(run.deadlineAt + run.graceMs - now())} to upload your answers. They are safe on this phone.` : 'Time is up. Sending your answers.'; }
     else if (offline()) { cat = 'off'; msg = `You are offline. Your answers are saved on this phone and upload when you are back. You still have ${clock(left())}.`; }
-    banner.hidden = !msg; banner.textContent = msg; banner.dataset.kind = cat;
+    // The sign-in link is built once, so a repaint never takes focus away from it.
+    if (!(cat === 'auth' && banner.dataset.kind === 'auth')) {
+      banner.hidden = !msg; banner.textContent = msg; banner.dataset.kind = cat;
+      if (cat === 'auth') banner.append(h('a', { class: 'inline', href: '/signin?next=/exam/run/' + id }, 'Sign in'));
+    }
     if (cat !== lastCat) { lastCat = cat; announce(cat === '' ? 'You are back online. Your answers are uploading.' : msg); }
   }
   async function toResult() { finished = true; await clearOpenExam(); await dropRun(id); navigate('/exam/result/' + id, { replace: true }); }
   const kick = (ms) => { clearTimeout(retry); retry = setTimeout(sync, ms); };
+  let signedOut = false;
   async function sync() {
     if (uploading || dead || finished) return;
     uploading = true;
@@ -40,6 +46,7 @@ export default function runner({ params, navigate }) {
       const r = await upload(run);
       if (r.closed) return toResult();
       fails = r.ok ? 0 : fails + 1;
+      signedOut = r.status === 401;
       await persist(); paintSave(); paintBanner();
       if (!r.ok) kick(retryDelay(fails));
     } finally { uploading = false; }
@@ -52,11 +59,11 @@ export default function runner({ params, navigate }) {
     leave();
     const up = await upload(run); await persist();
     if (up.closed) return toResult();
-    if (!up.ok) { fails++; submitting = false; if (btn) btn.disabled = false; note(auto ? '' : 'Your answers could not be sent yet. They are saved on this phone. Submit again when you are online.'); paintBanner(); paintSave(); return; }
+    if (!up.ok) { fails++; submitting = false; if (btn) btn.disabled = false; signedOut = up.status === 401; note(auto || signedOut ? '' : `Your answers could not be sent yet. They are saved on this phone. ${up.status ? 'Try again in a moment.' : 'Submit again when you are online.'}`); paintBanner(); paintSave(); return; }
     const r = await api(`/api/v1/attempts/${id}/submit`, { method: 'POST' });
     if (r.ok) return toResult();
     submitting = false; if (btn) btn.disabled = false;
-    if (r.status === 0) { fails++; paintBanner(); note('You are offline. Submit again when you are back online.'); } else note('That did not send. Try again.');
+    if (r.status === 401) { signedOut = true; paintBanner(); } else if (r.status === 0) { fails++; paintBanner(); note('You are offline. Submit again when you are back online.'); } else note('That did not send. Try again.');
   }
   function tick() {
     const l = left(), phase = phaseAt(now(), run.deadlineAt, run.graceMs);

@@ -12,7 +12,7 @@ export default async function help() {
     q('What a badge proves', 'A badge shows that someone passed an online quiz. Nobody watched them take it, and their identity is based on their email or school email. A badge is not proof that a person took a supervised exam.'),
     q('Your data', 'Under Account, you can download your data or delete your account.'),
   ] : [
-    q('Signing in', 'Enter your email and we send a 6-digit code. It works for 10 minutes. If nothing arrives in a minute, check your spam folder, then ask for a new code.'),
+    q('Signing in', 'Choose “Email me a code” on the sign-in screen and we send a 6-digit code. It works for 10 minutes. If nothing arrives in a minute, check your spam folder, then ask for a new code.'),
     q('Passwords', 'A password is optional. If you set one, use at least 15 characters. A few ordinary words strung together work well.'),
     q('No signal', 'Practice works offline. Signing in and sharing need a connection.'),
     q('A result on hold', 'Now and then a result waits for a person to look at it. You can reply, and a person writes the reason for what they decide. Once a result is final you have 14 days to contest it.'),

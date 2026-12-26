@@ -30,15 +30,15 @@ export async function upload(run) {
     const res = await api(`/api/v1/attempts/${run.id}/answers`, { method: 'PUT', body: { answers: batch, signals: { tabHidden: run.hidden.n, hiddenMs: Math.round(run.hidden.ms) } } });
     if (res.ok) { markSent(run, batch); continue; }
     if (res.status === 409) return { ok: false, closed: true, rejected };
-    if (res.status !== 400) return { ok: false, closed: false, rejected };
+    if (res.status !== 400) return { ok: false, closed: false, rejected, status: res.status };
     for (const one of batch) {
       const r = await api(`/api/v1/attempts/${run.id}/answers`, { method: 'PUT', body: { answers: [one] } });
-      if (r.ok || r.status === 400) { markSent(run, [one]); if (!r.ok) rejected++; } else return { ok: false, closed: r.status === 409, rejected };
+      if (r.ok || r.status === 400) { markSent(run, [one]); if (!r.ok) rejected++; } else return { ok: false, closed: r.status === 409, rejected, status: r.status };
     }
   }
   for (const rep of run.reports.filter((r) => !r.done)) {
     const r = await api(`/api/v1/attempts/${run.id}/report`, { method: 'POST', body: { itemId: rep.itemId, ...(rep.note ? { note: rep.note.slice(0, TERMS.reportNote) } : {}) } });
-    if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) rep.done = r.ok ? 'sent' : 'refused'; else if (r.status === 429) rep.done = 'limit'; else return { ok: false, closed: false, rejected };
+    if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) rep.done = r.ok ? 'sent' : 'refused'; else if (r.status === 429) rep.done = 'limit'; else return { ok: false, closed: false, rejected, status: r.status };
   }
   return { ok: true, closed: false, rejected };
 }

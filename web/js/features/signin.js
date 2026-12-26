@@ -34,6 +34,7 @@ function explain(res) {
 
 const HEADINGS = {
   signup: ['Create your account', "We'll email you a 6-digit code to confirm your address."],
+  code: ['Sign in with a code', "We'll email you a 6-digit code. New here? This creates your account."],
   reset: ['Reset your password', "We'll email you a 6-digit code. Then you can choose a new password."],
 };
 
@@ -96,11 +97,19 @@ export default async function signin({ query, navigate, door = 'student' }) {
         pw.input.value = '';
         pw.input.focus();
       },
-    }, h('div', { class: 'field' }, h('label', { for: 'email' }, 'Email'), emailEl), pw.el, button, err);
+    }, h('div', { class: 'field' }, h('label', { for: 'email' }, 'Email'), emailEl), pw.el, button, err,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => codeNow() }, 'Email me a code instead'));
+    // With a usable address already typed, the code is sent at once.
+    const codeNow = () => {
+      email = emailEl.value.trim();
+      const ready = Boolean(email) && emailEl.validity.valid;
+      stepEmail('code');
+      if (ready) root.querySelector('form').requestSubmit();
+    };
     const go = (mode) => () => { email = emailEl.value.trim(); stepEmail(mode); };
     root.replaceChildren(
       h('h1', null, door === 'recruiter' ? 'Recruiter sign in' : 'Sign in'),
-      ...(door === 'recruiter' ? [h('p', { class: 'muted' }, 'Use your work email. Checking a passport needs no account at all.')] : []),
+      ...(door === 'recruiter' ? [h('p', { class: 'muted' }, 'Use your work email. Checking a badge or passport needs no account.')] : []),
       form,
       h('div', { class: 'links' },
         h('button', { class: 'link', type: 'button', onclick: go('reset') }, 'Forgot password?'),

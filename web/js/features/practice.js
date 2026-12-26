@@ -139,7 +139,7 @@ function run({ skillId, navigate, taster }) {
   }
 }
 
-function choiceBody(q, submit) {
+export function choiceBody(q, submit) {
   const box = h('div', { role: 'group', 'aria-label': 'Answers' });
   const buttons = q.options.map((text, k) => h('button', { class: 'choice', onclick: () => {
     // Colour is never the only signal: the right answer and a wrong pick also say so in words.
