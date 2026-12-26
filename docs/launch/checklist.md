@@ -2,6 +2,8 @@
 
 Nothing is ticked without evidence: a commit, a date and a result, or a name of the file that holds it. The owner signs at the end.
 
+Hosting and moving: see `docs/MIGRATION.md`.
+
 ## Done in the code
 - [x] Leaked signing key can be distrusted and badges re-signed (E135, `test/key-compromise.test.js`)
 - [x] Records past their retention period are removed (E136, `test/retention.test.js`)
