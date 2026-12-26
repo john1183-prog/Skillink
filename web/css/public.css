@@ -54,3 +54,4 @@ body{display:block;background:#fff;color:#000;font-size:12pt}
 .qr{width:6cm;margin:0;border:0}
 a{color:#000;text-decoration:none}
 }
+.example{margin-top:1.5rem;padding:0 1rem 1rem;border:2px dashed var(--line);border-radius:10px}

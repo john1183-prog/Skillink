@@ -20,6 +20,8 @@ const DEAD = layout({ title: 'Skillink', description: 'A Skillink passport link.
 const plain = (title, text, cls = 'pub') => layout({ title, description: 'Skillink', cls, body: `<main class="card"><h1>${esc(title)}</h1><p class="verdict">${esc(text)}</p></main>` });
 
 const FORM = '<form class="check" method="get" action="/verify"><label for="code">Badge code</label><input id="code" name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" required><button type="submit">Check</button></form>';
+// What a result looks like, so a first-time checker knows what to expect. It names no person and no real badge.
+const EXAMPLE = '<section class="example"><h2>What you will see</h2><p class="hint">An example, not a real badge.</p><p class="verdict">Python basics: Verified</p><ul class="checks"><li>Signed by Skillink</li><li>Not withdrawn by Skillink</li><li>The date the badge ends</li></ul></section>';
 
 function detail(state, b) {
   switch (state) {
@@ -80,7 +82,7 @@ export function createPages({ ctx, config }) {
   function verify(req, res, url) {
     const code = String(url.searchParams.get('code') ?? '').replace(/\s+/g, '');
     if (!code) return sendPage(req, res, 200, layout({ title: 'Check a badge', description: 'Check a Skillink badge by its code.',
-      body: `<main class="card"><h1>Check a badge</h1><p>Paste the badge code the person gave you. It is either 22 characters long or a longer signed code.</p>${FORM}<p><a href="/verify/how">How verification works</a></p></main>` }));
+      body: `<main class="card"><h1>Check a badge</h1><p>Paste the badge code the person gave you. It is either 22 characters long or a longer signed code.</p>${FORM}<p><a href="/verify/how">How verification works</a></p>${EXAMPLE}</main>` }));
     if (!limiter.allow(`verify:${clientIp(req, config)}`, config.limits.verifyIpPerMin, 60_000)) return tooMany(req, res);
     const bad = (status, text) => sendPage(req, res, status, layout({ title: 'Check a badge', description: 'Check a Skillink badge by its code.', body: `<main class="card"><h1>Check a badge</h1><p class="verdict">${esc(text)}</p>${FORM}</main>` }));
     let row;
