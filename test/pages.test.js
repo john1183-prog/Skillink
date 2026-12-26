@@ -286,6 +286,11 @@ test('/b/:id and /verify: the same verdicts for one badge, by id or by the signe
       assert.ok(r.text.includes('Revoked') && !r.text.includes('Amara') && !r.text.includes('Verified<'), `${path}: withdrawn, and no name beside it`);
     }
     assert.equal((await get(s, '/verify?code=a&code=b&next=https://evil.example')).headers.get('location'), null);
+    // A pasted link goes to that page on this site, whatever host it names.
+    for (const [kind, host] of [['p', 'https://evil.example'], ['b', s.base]]) {
+      r = await get(s, `/verify?code=${encodeURIComponent(`${host}/${kind}/${b.id}?print`)}`);
+      assert.equal(r.status, 303); assert.equal(r.headers.get('location'), `/${kind}/${b.id}`);
+    }
   } finally { s.close(); }
 });
 
