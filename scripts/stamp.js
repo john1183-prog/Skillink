@@ -6,6 +6,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shellFiles } from './shell-list.js';
 import { strip } from './strip.js';
+import { publicCatalog } from '../server/content/practice.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = join(root, 'web');
@@ -42,5 +43,7 @@ if (!sw.includes('__BUILD__') || !sw.includes('"__SHELL__"')) throw new Error('s
 sw = sw.replace('__BUILD__', () => build).replace('"__SHELL__"', () => JSON.stringify([...shell, '/version.json']));
 await writeFile(swPath, sw);
 await writeFile(join(out, 'version.json'), JSON.stringify({ build, files: shell.length }) + '\n');
+// The public catalogue as a file, so a copy of the site with no server can still show careers and skills.
+await writeFile(join(out, 'catalog.json'), JSON.stringify(publicCatalog()));
 
 console.log(`stamped build ${build}: ${shell.length} files precached`);

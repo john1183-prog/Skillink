@@ -19,7 +19,9 @@ const keep = (id, data, at) => put('packs', { id, data, at }).catch(() => {});
 export async function loadCatalog({ now = Date.now() } = {}) {
   const hit = await cached('catalog');
   const refresh = async () => {
-    const res = await api('/api/v1/content/catalog');
+    let res = await api('/api/v1/content/catalog');
+    // Not found means this copy of the site has no server: use the catalogue that shipped with the build.
+    if (res.status === 404) res = await api('/catalog.json');
     if (res.ok && okCatalog(res.data)) {
       await keep('catalog', res.data, now);
       return res.data;

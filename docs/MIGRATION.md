@@ -5,6 +5,7 @@ Written 26 Dec 2026. Today the Vercel project serves the static files only (`ver
 ## What the host must have
 - Node 22 (`.nvmrc`), one machine, a **persistent disk** (the database is one SQLite file, so serverless hosting will not do) and HTTPS in front.
 - Build, then run: `node scripts/stamp.js && ROOT=dist node server/main.js`.
+- The build also writes `dist/catalog.json`, which the app uses only where there is no server (today’s Vercel copy), so careers and skills still show there. Nothing to do on a real host.
 
 ## Settings (secrets go in the host's secret store, never in the repo)
 | Name | Value |
