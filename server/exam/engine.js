@@ -299,6 +299,8 @@ function resultOf(ctx, a) {
     topicsToReview: shown && !a.passed ? json(a.topics_to_review) : [],
     ...(shown && a.next_attempt_at ? { nextAttemptAt: a.next_attempt_at } : {}),
     ...(hold && hold.state === 'open' ? { hold: { state: 'open', replied: Boolean(hold.candidate_reply) } } : {}),
+    // A score above the pass mark that a person decided not to count has to say so.
+    ...(shown && !a.passed && hold?.decision === 'uphold' ? { notCounted: true } : {}),
     ...(contest ? { contest: { state: contest.state, ...(contest.outcome ? { outcome: contest.outcome } : {}) } } : {}),
     ...(a.state === 'final' && !contest ? { contestUntil: a.final_at + POLICY.contestWindowMs } : {}),
   };

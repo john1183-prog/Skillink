@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpError } from './lib/http.js';
 import { logError } from './lib/log.js';
 import { CANDIDATE_LIMITS, missed, visibleCandidate } from './candidates.js';
+import { note } from './lib/ledger.js';
 
 const DAY = 86_400_000;
 export const INVITE_LIMITS = { perDayNew: 20, perDayAfter30Days: 50, keepDays: 365, page: 20 };
@@ -91,7 +92,8 @@ export function decideInvite(ctx, user, id, how) {
   try {
     if (how === 'blocked') {
       if (inv.state !== 'blocked') db.prepare("UPDATE invites SET state = 'blocked', decided_at = ? WHERE id = ?").run(t, id);
-      db.prepare('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) VALUES (?, ?, ?)').run(user.id, inv.employer_id, t);
+      const added = db.prepare('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) VALUES (?, ?, ?)').run(user.id, inv.employer_id, t).changes;
+      if (added) note(ctx, 'block', { user: user.id, employer: inv.employer_id });
     } else if (inv.state === 'sent') db.prepare("UPDATE invites SET state = 'declined', decided_at = ? WHERE id = ?").run(t, id);
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }

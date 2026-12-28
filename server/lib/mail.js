@@ -8,6 +8,7 @@ export function createMailer(config, { fetchImpl = fetch, log = console.log } = 
         method: 'POST',
         headers: { Authorization: `Bearer ${config.mail.resendKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: config.mail.from, to: [to], subject, text }),
+        signal: AbortSignal.timeout(15_000), // a provider that never answers must not hold a sign-in open
       });
       if (!res.ok) throw new Error(`Mail provider answered ${res.status}`);
       return;

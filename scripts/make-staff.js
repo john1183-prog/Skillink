@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { loadConfig } from '../server/lib/config.js';
 import { openDb } from '../server/lib/db.js';
 import { hashPassword, normalizeEmail } from '../server/lib/auth.js';
+import { LEDGER_NAME, fileLedger } from '../server/lib/ledger.js';
 
 const [rawEmail, role, flag] = process.argv.slice(2);
 const email = normalizeEmail(rawEmail);
@@ -29,6 +30,8 @@ if (flag === '--reset') {
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), found.id);
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(found.id);
   db.prepare('DELETE FROM staff_codes WHERE user_id = ?').run(found.id);
+  // A restored backup must not bring the old password back (backups.md).
+  fileLedger(join(config.dataDir, LEDGER_NAME), Date.now).note('password', { user: found.id });
   db.exec('COMMIT');
 } else {
   if (found) fail('That email already has an account. Use --reset to give a staff account a new password.');

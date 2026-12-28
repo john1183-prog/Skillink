@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { loadContent } from '../content/load.js';
+import { note } from '../lib/ledger.js';
 
 export const JOB_LIMITS = { title: [3, 120], company: [2, 80], url: 500, skills: 10, maxDays: 180, minMs: 60 * 60 * 1000 };
 export const EMPLOYER_JOB_LIMITS = { open: 20, perDay: 10 };
@@ -117,6 +118,7 @@ export function expireJob(ctx, actor, id, employer = null) {
   try {
     const j = find(db, id, employer);
     if (!ended(j, t)) {
+      note(ctx, 'job', { job: j.id });
       db.prepare('UPDATE jobs SET expires_at = ? WHERE id = ?').run(Math.max(j.listed_at + 1, t), j.id);
       audit(ctx, { actorId: actor.id, actorRole: actor.role, action: 'job.expired', subjectType: 'job', subjectId: j.id });
     }

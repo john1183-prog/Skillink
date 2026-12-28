@@ -389,7 +389,7 @@ CREATE TABLE recruiter_checks (
   candidate_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   badge_count INTEGER NOT NULL,        -- how many of the badges shown counted at that moment
   at INTEGER NOT NULL
-)
+, named INTEGER NOT NULL DEFAULT 1)
 ```
 
 ```sql

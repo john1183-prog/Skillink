@@ -35,6 +35,17 @@ export function createLimiter(now = Date.now) {
     reset(key) {
       buckets.delete(key);
     },
+    // For a slow check such as a password: the try is counted before it starts, so a burst cannot slip past the limit,
+    // and handed back with give() when it turns out to be right.
+    take(key, limit, windowMs) {
+      if (!this.check(key, limit)) return false;
+      this.record(key, windowMs);
+      return true;
+    },
+    give(key) {
+      const b = buckets.get(key);
+      if (b && b.count > 0) b.count -= 1;
+    },
   };
 }
 
@@ -45,6 +56,7 @@ export function createSqlLimiter(db, now = Date.now) {
   const put = db.prepare('INSERT INTO rate_buckets (key, count, reset_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET count = excluded.count, reset_at = excluded.reset_at');
   const del = db.prepare('DELETE FROM rate_buckets WHERE key = ?');
   const sweep = db.prepare('DELETE FROM rate_buckets WHERE reset_at <= ?');
+  const less = db.prepare('UPDATE rate_buckets SET count = count - 1 WHERE key = ? AND count > 0');
   let calls = 0;
   function bump(key, windowMs) {
     const t = now();
@@ -56,13 +68,20 @@ export function createSqlLimiter(db, now = Date.now) {
     if (++calls % 200 === 0) sweep.run(t);
     return count;
   }
+  const check = (key, limit) => {
+    const b = get.get(id(key));
+    return !b || now() >= b.reset_at || b.count < limit;
+  };
   return {
     allow: (key, limit, windowMs) => bump(key, windowMs) <= limit,
-    check(key, limit) {
-      const b = get.get(id(key));
-      return !b || now() >= b.reset_at || b.count < limit;
-    },
+    check,
     record: (key, windowMs) => { bump(key, windowMs); },
     reset: (key) => { del.run(id(key)); },
+    take(key, limit, windowMs) {
+      if (!check(key, limit)) return false;
+      bump(key, windowMs);
+      return true;
+    },
+    give: (key) => { less.run(id(key)); },
   };
 }

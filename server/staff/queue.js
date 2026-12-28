@@ -6,6 +6,7 @@ import { HttpError } from '../lib/http.js';
 import { audit } from '../lib/audit.js';
 import { decide as decideItem } from '../content/items.js';
 import { decideContest, decideHold } from '../exam/engine.js';
+import { decideEmployer } from './employers.js';
 
 export const DAY = 86_400_000;
 // Staff aim to decide a hold or a contest within 14 days of its opening, the same length as the candidate's window to
@@ -105,7 +106,7 @@ function closeReports(ctx, actor, rep, decision, reason) {
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
 
-function decideReport(ctx, actor, id, { decision, reason }) {
+async function decideReport(ctx, actor, id, { decision, reason }, mailer) {
   const { db, now } = ctx;
   const rep = db.prepare('SELECT * FROM reports WHERE id = ?').get(id);
   if (!rep) throw new HttpError(404, 'not_found', 'No such report.');
@@ -113,6 +114,7 @@ function decideReport(ctx, actor, id, { decision, reason }) {
   const why = reasonOf(reason);
   if (!why) throw new HttpError(400, 'reason_required', 'Write the reason for this decision.');
   if (rep.state !== 'open') throw new HttpError(409, 'bad_transition', 'This report has already been decided.');
+  let emailed;
   if (rep.kind === 'question') {
     const item = db.prepare('SELECT id, state, bank, author_id FROM items WHERE id = ?').get(rep.target_id);
     if (!item) throw new HttpError(404, 'not_found', 'That question no longer exists.');
@@ -121,21 +123,22 @@ function decideReport(ctx, actor, id, { decision, reason }) {
     if (decision === 'retire' && item.state !== 'retired') decideItem(ctx, { itemId: item.id, reviewer: actor, decision: 'retire', note: why });
     if (decision === 'keep' && item.state === 'reported') decideItem(ctx, { itemId: item.id, reviewer: actor, decision: 'approve', bank: item.bank, note: why });
   } else if (rep.kind === 'listing' && decision === 'expire') {
+    if (db.prepare('SELECT 1 FROM jobs WHERE id = ? AND expires_at > ?').get(rep.target_id, now())) note(ctx, 'job', { job: rep.target_id });
     db.prepare('UPDATE jobs SET expires_at = MAX(listed_at + 1, ?) WHERE id = ? AND expires_at > ?').run(now(), rep.target_id, now());
   } else if (rep.kind === 'recruiter' && decision === 'suspend') {
     if (actor.role !== 'admin') throw new HttpError(403, 'forbidden_role', 'Only an administrator can suspend an employer.');
     const e = db.prepare('SELECT state FROM employers WHERE id = ?').get(rep.target_id);
-    if (e && e.state === 'approved') db.prepare("UPDATE employers SET state = 'suspended', reason = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?").run(why, actor.id, now(), now(), rep.target_id);
-    if (e && e.state === 'approved') note(ctx, 'suspend', { employer: rep.target_id });
+    // The same step as on the Employers screen: the audit row, the withdrawal list and the email with the reason.
+    if (e && e.state === 'approved') ({ emailed } = await decideEmployer(ctx, actor, rep.target_id, { decision: 'suspend', reason: why }, mailer));
   }
   closeReports(ctx, actor, rep, decision, why);
-  return { ok: true };
+  return { ok: true, ...(emailed === undefined ? {} : { emailed }) };
 }
 
-export function decideQueue(ctx, actor, kind, id, body) {
+export function decideQueue(ctx, actor, kind, id, body, mailer) {
   if (!KINDS.includes(kind)) throw new HttpError(404, 'not_found', 'No such queue.');
   const { decision, reason } = body && typeof body === 'object' ? body : {};
   if (kind === 'hold') return decideHold(ctx, { holdId: id, reviewer: actor, decision, reason });
   if (kind === 'contest') return decideContest(ctx, { contestId: id, reviewer: actor, outcome: decision, reason });
-  return decideReport(ctx, actor, id, { decision, reason });
+  return decideReport(ctx, actor, id, { decision, reason }, mailer);
 }

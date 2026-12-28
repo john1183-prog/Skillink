@@ -75,6 +75,9 @@ function replay(ctx, entries) {
     else if (e.kind === 'visibility') run('UPDATE candidate_visibility SET discoverable = ?, shown_badge_ids = ? WHERE user_id = ?', e.discoverable ? 1 : 0, JSON.stringify(e.shown), e.user);
     else if (e.kind === 'block') run('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) SELECT u.id, m.id, ? FROM users u, employers m WHERE u.id = ? AND m.id = ?', e.at, e.user, e.employer);
     else if (e.kind === 'suspend') run("UPDATE employers SET state = 'suspended', reason = 'Suspended by Skillink.', updated_at = ? WHERE id = ? AND state = 'approved'", e.at, e.employer);
+    // A password changed since the backup would come back with it, so it is cleared: they sign in by emailed code.
+    else if (e.kind === 'password') run('UPDATE users SET password_hash = NULL WHERE id = ?', e.user);
+    else if (e.kind === 'job') run('UPDATE jobs SET expires_at = MAX(listed_at + 1, ?) WHERE id = ? AND expires_at > ?', e.at, e.job, e.at);
     else if (e.kind === 'key') {
       if (db.prepare('SELECT 1 FROM signing_keys WHERE key_id = ? AND compromised_at IS NULL').get(e.key)) markCompromised(ctx, e.key);
     } else throw new Error(`The withdrawal list has an entry this version does not know: ${e.kind}`);

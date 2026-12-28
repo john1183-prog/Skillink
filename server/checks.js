@@ -14,12 +14,11 @@ const gone = () => new HttpError(404, 'link_unavailable', 'We could not find a p
 function parse(input) {
   let s = typeof input === 'string' ? input.replace(/\s+/g, '') : '';
   if (!s || s.length > 2100) return null;
-  try {
-    const u = new URL(s);
-    const m = u.pathname.match(/^\/([pb])\/([A-Za-z0-9_-]{22})\/?$/);
-    if (m) return { id: m[2], kind: m[1] === 'p' ? 'share' : 'badge' };
-    s = (u.searchParams.get('code') || '').replace(/\s+/g, '');
-  } catch { /* not a link: a bare code */ }
+  // A link with or without https:// in front, as the public verify page accepts it.
+  const link = /\/([pb])\/([A-Za-z0-9_-]{22})\/?(?=[?#]|$)/.exec(s);
+  if (link) return { id: link[2], kind: link[1] === 'p' ? 'share' : 'badge' };
+  const q = /[?&]code=([^&#]*)/.exec(s);
+  if (q) try { s = decodeURIComponent(q[1]).replace(/\s+/g, ''); } catch { return null; }
   if (s.length <= 2048 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(s)) return { jws: s };
   return ID.test(s) ? { id: s, kind: 'either' } : null;
 }
@@ -51,9 +50,10 @@ export function createCheck(ctx, user, input, limiter) {
   const run = checker();
   const rows = found.badges.map((b) => ({ b, ...run(b) }));
   // The same rule as the public pages: a passport link shows the name the person chose to share; a lone badge hides it once it is revoked or could not be checked.
-  const name = found.via === 'link' || !['revoked', 'unchecked'].includes(rows[0].state) ? nameOf(found.userId) : '';
+  const named = found.via === 'link' || !['revoked', 'unchecked'].includes(rows[0].state);
+  const name = named ? nameOf(found.userId) : '';
   const counted = rows.filter((x) => COUNTS.has(x.state)).length;
-  db.prepare('INSERT INTO recruiter_checks (recruiter_id, candidate_id, badge_count, at) VALUES (?, ?, ?, ?)').run(user.id, found.userId, counted, now());
+  db.prepare('INSERT INTO recruiter_checks (recruiter_id, candidate_id, badge_count, at, named) VALUES (?, ?, ?, ?, ?)').run(user.id, found.userId, counted, now(), named ? 1 : 0);
   return {
     passport: {
       via: found.via, name: name || null,
@@ -68,11 +68,11 @@ export function listChecks(ctx, user, query = {}) {
   const { db } = ctx;
   const m = typeof query.cursor === 'string' ? /^(\d{1,15}):(\d{1,15})$/.exec(query.cursor) : null;
   if (query.cursor !== undefined && !m) throw new HttpError(400, 'bad_cursor', 'That page marker is not valid.');
-  const rows = db.prepare(`SELECT id, candidate_id, badge_count, at FROM recruiter_checks WHERE recruiter_id = ? ${m ? 'AND (at < ? OR (at = ? AND id < ?))' : ''} ORDER BY at DESC, id DESC LIMIT ?`)
+  const rows = db.prepare(`SELECT id, candidate_id, badge_count, at, named FROM recruiter_checks WHERE recruiter_id = ? ${m ? 'AND (at < ? OR (at = ? AND id < ?))' : ''} ORDER BY at DESC, id DESC LIMIT ?`)
     .all(user.id, ...(m ? [Number(m[1]), Number(m[1]), Number(m[2])] : []), CHECK_LIMITS.page + 1);
   const { nameOf } = createStanding(ctx);
   const page = rows.slice(0, CHECK_LIMITS.page);
-  return { items: page.map((r) => ({ at: r.at, candidateName: nameOf(r.candidate_id) || null, badgeCount: r.badge_count })), next: rows.length > CHECK_LIMITS.page ? `${page.at(-1).at}:${page.at(-1).id}` : null };
+  return { items: page.map((r) => ({ at: r.at, candidateName: (r.named && nameOf(r.candidate_id)) || null, badgeCount: r.badge_count })), next: rows.length > CHECK_LIMITS.page ? `${page.at(-1).at}:${page.at(-1).id}` : null };
 }
 
 export function pruneChecks({ db, now }) {

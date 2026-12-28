@@ -18,6 +18,7 @@ import { blockEmployer, getVisibility, listViews, putVisibility, unblockEmployer
 import { listQueue, decideQueue } from './staff/queue.js';
 import { decideEmployer, listEmployers } from './staff/employers.js';
 import { createJob, expireJob, listEmployerJobs, listJobs, patchJob } from './staff/jobs.js';
+import { note } from './lib/ledger.js';
 import { listOpenJobs } from './opportunities.js';
 import { auditCsv, listAudit } from './staff/audit-view.js';
 import { createReport } from './reports.js';
@@ -36,13 +37,16 @@ export const COOKIE = 'skillink_sid';
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const LEVELS = ['', '100L', '200L', '300L', '400L', '500L', 'Graduate', 'Other'];
+// Each type answers with only its own fields, or null: nothing else a phone sends is stored.
 const SYNC_TYPES = {
-  practice_result: (p) => typeof p.examId === 'string' && p.examId.length <= 64
+  practice_result: (p) => (typeof p.examId === 'string' && p.examId.length <= 64
     && Number.isInteger(p.score) && p.score >= 0 && p.score <= 1000
-    && Number.isInteger(p.total) && p.total >= 1 && p.total <= 1000,
+    && Number.isInteger(p.total) && p.total >= 1 && p.total <= 1000 ? { examId: p.examId, score: p.score, total: p.total } : null),
 };
+const SYNC_KEPT = 10_000; // the newest results kept per person
 
 const STAFF = new Set(['reviewer', 'admin']);
+const NEVER_SLOWED = new Set(['/api/v1/auth/logout', '/api/v1/attempts/:id/answers', '/api/v1/attempts/:id/submit']);
 const publicUser = (u) => ({ id: u.id, email: u.email, role: u.role, profile: u.profile, createdAt: u.createdAt, hasPassword: Boolean(u.hasPassword), schoolEmail: u.schoolEmail ?? null, identityLevel: u.identityLevel });
 const PASSWORD_MESSAGES = {
   too_short: 'Use at least 15 characters. A few ordinary words strung together work well.',
@@ -141,18 +145,16 @@ export function createApi({ ctx, config, mailer, limiter }) {
       const password = typeof body.password === 'string' ? body.password : '';
       const emailKey = `login:email:${email}`;
       const ipKey = `login:ip:${clientIp(req, config)}`;
-      // Only failures count, so signing in normally never uses up the allowance.
-      if (!limiter.check(ipKey, config.limits.ipLoginFailuresPer15Min) || (email && !limiter.check(emailKey, 10))) {
-        throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes, or sign in with an emailed code.');
-      }
+      // Only failures count, so signing in normally never uses up the allowance. Each try is counted before the
+      // password is checked (which takes a while) and handed back if it was right, so a burst cannot slip past.
+      const tooMany = () => new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes, or sign in with an emailed code.');
+      if (!limiter.take(ipKey, config.limits.ipLoginFailuresPer15Min, 15 * MIN)) throw tooMany();
+      if (email && !limiter.take(emailKey, 10, 15 * MIN)) { limiter.give(ipKey); throw tooMany(); }
       const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
       const usable = password.length > 0 && password.length <= 128;
       const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row) && !STAFF.has(row.role);
-      if (!ok) {
-        limiter.record(ipKey, 15 * MIN);
-        if (email) limiter.record(emailKey, 15 * MIN);
-        throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
-      }
+      if (!ok) throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
+      limiter.give(ipKey);
       limiter.reset(emailKey);
       if (needsRehash(row.password_hash, ctx.scrypt)) {
         ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password, ctx.scrypt), row.id);
@@ -172,17 +174,15 @@ export function createApi({ ctx, config, mailer, limiter }) {
       const emailKey = `staff:email:${email}`;
       const ipKey = `staff:ip:${clientIp(req, config)}`;
       // Stricter than the public door, and it counts unknown emails too so the lock reveals nothing.
-      if (!limiter.check(ipKey, 20) || (email && !limiter.check(emailKey, 5))) {
-        throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
-      }
+      const tooMany = () => new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
+      if (!limiter.take(ipKey, 20, 15 * MIN)) throw tooMany();
+      if (email && !limiter.take(emailKey, 5, 15 * MIN)) { limiter.give(ipKey); throw tooMany(); }
       const row = email ? ctx.db.prepare('SELECT * FROM users WHERE email = ?').get(email) : null;
       const usable = password.length > 0 && password.length <= 128;
       const ok = usable && (await verifyPassword(row && row.password_hash, password, ctx.scrypt)) && Boolean(row) && STAFF.has(row.role);
-      if (!ok) {
-        limiter.record(ipKey, 15 * MIN);
-        if (email) limiter.record(emailKey, 15 * MIN);
-        throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
-      }
+      if (!ok) throw new HttpError(401, 'invalid_credentials', 'Email or password is not right.');
+      limiter.give(ipKey);
+      limiter.give(emailKey);
       const wait = staffCooldownLeft(ctx, row.id);
       if (wait) throw new HttpError(429, 'cooldown', `Wait ${wait} seconds before asking again.`, { retryAfter: wait });
       const code = issueStaffCode(ctx, row.id, email);
@@ -280,15 +280,17 @@ export function createApi({ ctx, config, mailer, limiter }) {
       const freshCode = via === 'code' && ctx.now() - createdAt < FRESH_CODE_MS;
       if (hadPassword && !freshCode) {
         const key = `pwchange:${user.id}`;
-        if (!limiter.check(key, 10)) throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
+        if (!limiter.take(key, 10, 15 * MIN)) throw new HttpError(429, 'too_many_attempts', 'Too many wrong tries. Try again in a few minutes.');
         const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
         if (!current || current.length > 128 || !(await verifyPassword(row.password_hash, current, ctx.scrypt))) {
-          limiter.record(key, 15 * MIN);
           throw new HttpError(403, 'wrong_current_password', 'Your current password is not right.');
         }
         limiter.reset(key);
       }
-      ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(body.password, ctx.scrypt), user.id);
+      const hash = await hashPassword(body.password, ctx.scrypt);
+      // A restored backup must not bring the old password back (backups.md).
+      if (hadPassword) note(ctx, 'password', { user: user.id });
+      ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
       // Changing a password signs every other device out.
       if (hadPassword) ctx.db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(user.id, sessionId);
       sendJson(c.res, 200, { ok: true, user: publicUser({ ...user, hasPassword: true }) });
@@ -352,16 +354,17 @@ export function createApi({ ctx, config, mailer, limiter }) {
       ctx.db.exec('BEGIN');
       try {
         for (const item of body.items) {
-          const valid = item && typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 64
-            && SYNC_TYPES[item.type] && item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
-            && SYNC_TYPES[item.type](item.payload) && Number.isFinite(item.at);
-          if (!valid) {
+          const payload = item && typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 64
+            && Object.hasOwn(SYNC_TYPES, item.type) && item.payload && typeof item.payload === 'object' && !Array.isArray(item.payload)
+            && Number.isFinite(item.at) ? SYNC_TYPES[item.type](item.payload) : null;
+          if (!payload) {
             if (item && typeof item.id === 'string') rejected.push(item.id);
             continue;
           }
-          insert.run(user.id, item.id, item.type, JSON.stringify(item.payload), Math.trunc(item.at), t);
+          insert.run(user.id, item.id, item.type, JSON.stringify(payload), Math.trunc(item.at), t);
           accepted.push(item.id);
         }
+        ctx.db.prepare('DELETE FROM sync_items WHERE user_id = ?1 AND rowid IN (SELECT rowid FROM sync_items WHERE user_id = ?1 ORDER BY received_at DESC, rowid DESC LIMIT -1 OFFSET ?2)').run(user.id, SYNC_KEPT);
         ctx.db.exec('COMMIT');
       } catch (err) {
         ctx.db.exec('ROLLBACK');
@@ -538,7 +541,7 @@ export function createApi({ ctx, config, mailer, limiter }) {
     },
     async staffQueueDecide({ req, res, params, session }) {
       const { user } = staffSession(session);
-      sendJson(res, 200, decideQueue(ctx, user, params.kind, params.id, await readJson(req, 4096)));
+      sendJson(res, 200, await decideQueue(ctx, user, params.kind, params.id, await readJson(req, 4096), mailer));
     },
     async staffBadgeRevoke({ req, res, params, session }) {
       const { user } = staffSession(session, 'admin');
@@ -717,8 +720,20 @@ export function createApi({ ctx, config, mailer, limiter }) {
       if (req.method !== 'GET' && !sameSiteWrite(req)) throw new HttpError(403, 'cross_site', 'Cross-site request blocked.');
       const m = route.re.exec(path);
       const params = {};
-      route.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
-      const session = getSession(ctx, parseCookies(req.headers.cookie)[COOKIE]);
+      try {
+        route.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      } catch {
+        throw new HttpError(404, 'not_found', 'No such endpoint.');
+      }
+      const token = parseCookies(req.headers.cookie)[COOKIE];
+      const session = getSession(ctx, token);
+      // The server has just kept this session alive, so the browser's cookie is kept alive with it.
+      if (session?.renewed) res.setHeader('Set-Cookie', sessionCookie(token));
+      // No single account can fill the database by repeating a write. Saving exam answers and signing out never wait.
+      if (session && req.method !== 'GET' && !NEVER_SLOWED.has(route.path)
+        && !limiter.allow(`write:user:${session.user.id}`, config.limits.writesPerUserPer10Min, 10 * MIN)) {
+        throw new HttpError(429, 'rate_limited', 'Too many changes at once. Wait a few minutes and try again.');
+      }
       await route.handler({ req, res, url, params, session });
     } catch (err) {
       if (err instanceof HttpError) {

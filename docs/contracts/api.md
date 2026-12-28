@@ -141,7 +141,7 @@ Who: user (candidate, recruiter, approved, reviewer, admin). Ownership: self. Bu
 
 Request: none
 
-Response: 200 { sessions: [{ id, device, createdAt, lastSeenAt, current }] }
+Response: 200 { sessions: [{ id, label, createdAt, lastSeenAt, current }] }
 
 Errors: only the common ones
 
@@ -249,7 +249,7 @@ Who: candidate (candidate). Ownership: owner. Built.
 
 Request: none
 
-Response: 200 { state, passed?, score?, topicsToReview, nextAttemptAt?, badgeId?, hold?: { state } }. Never the questions.
+Response: 200 { state, passed?, score?, topicsToReview, nextAttemptAt?, badgeId?, hold?: { state, replied }, notCounted?, contest?: { state, outcome?: upheld|overturned }, contestUntil? }. Never the questions.
 
 Errors: `not_graded 409`
 
@@ -744,7 +744,7 @@ Who: staff (reviewer, admin). Ownership: staff. Built.
 
 Request: `{ decision, reason }. Report on a question: retire | keep; on a result: resolved | no_action; on a listing: expire | no_action; on a recruiter: suspend (admin only) | no_action. Hold: release | uphold. Contest: upheld | overturned.`
 
-Response: 200 { ok }. A decision on a report closes every open report about the same target. The author of a question never decides a report about it.
+Response: 200 { ok, emailed? }. A decision on a report closes every open report about the same target. The author of a question never decides a report about it. Suspending a recruiter emails them the reason, as on the Employers screen.
 
 Errors: `reason_required 400`, `bad_decision 400`, `bad_transition 409`, `reviewer_is_author 403`, `not_found 404`
 

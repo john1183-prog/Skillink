@@ -196,7 +196,7 @@ export function contentReport(ctx) {
       overdue: by(s.id, (c) => c.state === 'overdue'),
     };
   });
-  return { at: t, rule: 'The exam bank holds at least 4 times the paper length, and never less than 3 times.', skills, ready: skills.every((s) => s.status !== 'short') };
+  return { at: t, rule: 'Aim for an exam bank 4 times the length of one exam. An exam cannot open with less than 3 times.', skills, ready: skills.every((s) => s.status !== 'short') };
 }
 
 // ---- Lists ------------------------------------------------------------------------------------------------------

@@ -98,10 +98,12 @@ export function passwordProblem(password, email = '') {
   return null;
 }
 
+// One plain address: no quoting, brackets, list characters or stray dots, so one mailbox cannot be written many ways.
+const EMAIL = /^[^\s@<>()[\]\\,;:"\u0000-\u001f\u007f]+@[^\s@<>()[\]\\,;:"./\u0000-\u001f\u007f]+(\.[^\s@<>()[\]\\,;:"./\u0000-\u001f\u007f]+)+$/;
 export function normalizeEmail(raw) {
   if (typeof raw !== 'string') return null;
   const email = raw.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (email.length > 254 || !EMAIL.test(email)) return null;
   return email;
 }
 
@@ -244,11 +246,14 @@ export function getSession({ db, now }, token) {
       return null;
     }
     if (t - row.session_seen > 5000) db.prepare('UPDATE sessions SET last_seen_at = ? WHERE id = ?').run(t, id);
-  } else if (t - row.session_seen > DAY) {
+  }
+  const renewed = row.via !== 'staff' && t - row.session_seen > DAY;
+  if (renewed) {
     db.prepare('UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?').run(t, t + SESSION_TTL_MS, id);
     db.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').run(t, row.id);
   }
   return {
+    renewed,
     sessionId: id,
     via: row.via,
     createdAt: row.session_created,
