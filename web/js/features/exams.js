@@ -3,8 +3,8 @@ import { band } from '../ui/band.js';
 import { loadStudent } from '../core/student.js';
 import { stateTag, stateBox, offlineBox } from '../ui/kit.js';
 
-// Exams: the skills you can verify (your career's first). The exam gate and runner come with chat 7, so for now every
-// row leads to the skill page, where practice is the main action.
+// Exams: the skills you can verify (your career's first). Every row leads to the skill page, which offers practice and
+// the exam.
 export default async function exams() {
   const s = await loadStudent();
   const shell = (...kids) => h('div', null, band({ slim: true }), h('section', { class: 'sheet' }, h('h1', null, 'Exams'), ...kids));

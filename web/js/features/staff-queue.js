@@ -44,7 +44,8 @@ export default async function staffQueue({ navigate }) {
     }
     const form = i.youAreAuthor ? null : decisionForm({
       id: i.id, choices: i.choices, labels: LABELS,
-      save: async (decision, reason) => { const r = await staffApi(navigate, `/api/v1/staff/queue/${kind}/${i.id}/decide`, { method: 'POST', body: { decision, reason } }); return { ok: r.ok, text: r.ok ? 'Saved.' : say(r) }; },
+      ...(i.reportKind === 'recruiter' ? { hint: 'Reason (if you suspend them, the recruiter is emailed this)' } : {}),
+      save: async (decision, reason) => { const r = await staffApi(navigate, `/api/v1/staff/queue/${kind}/${i.id}/decide`, { method: 'POST', body: { decision, reason } }); return { ok: r.ok, text: !r.ok ? say(r) : r.data.emailed === false ? 'Saved, but the email did not go. Tell them yourself.' : 'Saved.' }; },
       done: () => {
         el.remove(); counts[kind] = Math.max(0, counts[kind] - 1); paint(); toast('Decision saved.');
         if (!list.querySelector('.staff-item')) { if (cursor) load(); else list.replaceChildren(h('p', { class: 'good-line' }, 'Nothing is waiting here.')); }
@@ -54,11 +55,14 @@ export default async function staffQueue({ navigate }) {
     return el;
   };
   let cursor = null;
+  let latest = 0; // only the newest load may paint: a slow answer for another tab is dropped
   async function load(next) {
+    const mine = ++latest;
     paint();
     if (!next) { cursor = null; list.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading…')); }
     const stateQuery = state === 'decided' ? 'state=decided' : 'state=open';
     const r = await staffApi(navigate, `/api/v1/staff/queue?kind=${kind}&${stateQuery}${next ? `&cursor=${encodeURIComponent(next)}` : ''}`);
+    if (mine !== latest) return;
     if (!r.ok) return list.replaceChildren(err(say(r)));
     counts = r.data.counts; paint();
     if (!next) list.replaceChildren();

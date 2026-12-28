@@ -19,6 +19,7 @@ export default async function market() {
     const date = new Date().toISOString().slice(0, 10);
     const chart = (title, counts) => {
       const top = counts.filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      if (!top.length) return ''; // no career asks for any of these skills yet
       return figure({
         title, n: items.length, date, source: 'open listings on Skillink', rows: top.map(([name, n]) => [name, String(n)]),
         svg: bars(top.map(([label, value]) => ({ label, value, shown: String(value) })), { max: top[0][1] }),

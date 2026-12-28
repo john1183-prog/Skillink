@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { changePassword, landingFor, loginWithPassword, requestCode, verifyCode } from '../core/auth.js';
 import { store } from '../core/state.js';
+import { samePath } from '../shared/roles.js';
 import { kvGet, kvSet } from '../core/db.js';
 import { band } from '../ui/band.js';
 import { passwordField } from '../ui/fields.js';
@@ -39,12 +40,11 @@ const HEADINGS = {
 };
 
 // Only same-site paths, so a crafted link cannot send someone elsewhere after signing in.
-const safeNext = (n) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '/');
 
 // Sign in with email and password. Creating an account and resetting a password both go through
 // an emailed 6-digit code, which also proves the address. A password is optional unless the flag above says otherwise.
 export default async function signin({ query, navigate, door = 'student' }) {
-  const next = safeNext(query.get('next'));
+  const next = samePath(query.get('next'));
   let email = '';
   try {
     email = (await kvGet('lastEmail')) || '';

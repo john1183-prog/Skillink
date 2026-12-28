@@ -24,10 +24,10 @@ export default async function staffAudit({ navigate }) {
   const table = h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Audit log' }, h('table', { class: 'grid audit' }, h('thead', null, h('tr', null, ['When (UTC)', 'Who', 'Action', 'About', 'Details'].map((c) => h('th', { scope: 'col' }, c)))), rows));
   const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Audit log'), staffNav('/staff/audit'), h('div', { class: 'staff-item' }, l1, l2, l3, h('div', { class: 'actions' }, go, csv)), msg, table, more);
   async function load(cursor) {
-    msg.textContent = 'Loading…';
+    msg.className = 'muted'; msg.textContent = 'Loading…';
     const p = qs(); if (cursor) p.set('cursor', cursor);
     const r = await staffApi(navigate, `/api/v1/staff/audit?${p}`);
-    if (!r.ok) { msg.replaceWith(err(r.status === 403 ? 'Only an administrator can read the audit log.' : say(r))); return; }
+    if (!r.ok) { msg.className = 'err'; msg.textContent = r.status === 403 ? 'Only an administrator can read the audit log.' : say(r); return; }
     if (!cursor) rows.replaceChildren();
     msg.textContent = r.data.items.length || cursor ? '' : 'Nothing matches.';
     rows.append(...r.data.items.map((i) => h('tr', null, h('td', null, new Date(i.at).toISOString().replace('T', ' ').slice(0, 19)), h('td', null, i.actorRole + (i.actorId ? ` ${i.actorId}` : '')), h('td', null, i.action), h('td', null, `${i.subjectType} ${i.subjectId}`), h('td', null, JSON.stringify(i.detail)))));

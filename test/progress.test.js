@@ -61,6 +61,8 @@ test('signing out in the middle of an exam first uploads the answers still waiti
   const real = globalThis.fetch;
   globalThis.fetch = async (url, init = {}) => { calls.push(`${init.method || 'GET'} ${url}`); return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } }); };
   try {
+    // Someone signed in cannot still owe a sign-out: signing in finishes any owed one first.
+    await (await import('../web/js/core/db.js')).del('kv', 'signoutOwed');
     const run = { id: 'att1', skillId: 'sql-basics', answers: { q1: { response: 2, seq: 1, elapsedMs: 900, at: 5 } }, hidden: { n: 0, ms: 0 }, reports: [], paper: [] };
     await setOpenExam('att1', 'sql-basics', Date.now() + 60_000);
     await saveRun(run);
@@ -71,5 +73,25 @@ test('signing out in the middle of an exam first uploads the answers still waiti
     assert.ok(out > put, 'and it went before the session ended');
     assert.ok(!(await getOpenExam()), 'the open-exam marker is gone');
     assert.ok(!(await loadRun('att1')), 'and so is the run with its answers');
+  } finally { globalThis.fetch = real; }
+});
+
+test('a sign-out made offline is finished before anything else is sent, so the next person is not signed in as the last', async () => {
+  const { api } = await import('../web/js/core/api.js');
+  const calls = [];
+  const real = globalThis.fetch;
+  let online = false;
+  globalThis.fetch = async (url, init = {}) => {
+    if (!online) throw new TypeError('offline');
+    calls.push(`${init.method || 'GET'} ${url}`);
+    return new Response(JSON.stringify({ user: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await signOut();
+    assert.equal((await api('/api/v1/me')).status, 0);
+    online = true;
+    await api('/api/v1/me');
+    await api('/api/v1/me');
+    assert.deepEqual(calls, ['POST /api/v1/auth/logout', 'GET /api/v1/me', 'GET /api/v1/me']);
   } finally { globalThis.fetch = real; }
 });

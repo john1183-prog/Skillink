@@ -9,7 +9,8 @@ import { refreshPassport } from '../core/badges.js';
 import { toast } from '../ui/toast.js';
 
 const date = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-const OUTCOME = { upheld: 'A person looked again and the result was changed.', rejected: 'A person looked again and the result stands.' };
+// The staff's two choices (server/exam/engine.js): 'upheld' keeps the original result, 'overturned' changes it to a pass.
+const OUTCOME = { upheld: 'A person looked again and the result stands.', overturned: 'A person looked again and changed the result: you passed.' };
 const ERR = { not_final: 'This result is not final yet.', contest_window_closed: `The ${TERMS.contestDays} days to ask for another look are over.`, already_contested: 'You have already asked for another look.', bad_note: 'Write what you want a person to look at, up to 1000 characters.', no_open_hold: 'There is nothing waiting for a reply.' };
 
 function noteForm({ label, action, done, send }) {
@@ -79,7 +80,8 @@ export default function result({ params }) {
           h('a', { class: 'btn ghost', href: '/badges/' + encodeURIComponent(d.badgeId) }, 'See your badge')));
       } else parts.push(h('p', { class: 'muted' }, 'Your badge is being made. It will be in your Passport in a moment.'), h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/passport' }, 'Passport')));
     } else {
-      parts.push(h('h2', { class: 'sub' }, 'Not yet'), h('p', { class: 'fact' }, h('b', null, `${d.score}%`), ` Pass mark is ${TERMS.passMark}%.`));
+      parts.push(h('h2', { class: 'sub' }, d.notCounted ? 'Not counted' : 'Not yet'), h('p', { class: 'fact' }, h('b', null, `${d.score}%`), ` Pass mark is ${TERMS.passMark}%.`));
+      if (d.notCounted) parts.push(h('p', null, 'A person checked this attempt and decided that it does not count.'));
       if (d.topicsToReview?.length) parts.push(h('h3', { class: 'sub' }, 'Worth another look'), h('ul', { class: 'plain' }, d.topicsToReview.map((t) => h('li', null, t))));
       if (d.nextAttemptAt) parts.push(h('p', null, `You can try again on ${date(d.nextAttemptAt)}.`));
     }

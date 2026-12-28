@@ -1,5 +1,5 @@
 import { h } from '../core/dom.js';
-import { api } from '../core/api.js';
+import { staffApi } from '../ui/staff-kit.js';
 import { band } from '../ui/band.js';
 import { staffNav } from '../ui/staff-nav.js';
 import { toast } from '../ui/toast.js';
@@ -12,7 +12,7 @@ const LETTERS = 'abcdef';
 
 // One question at a time, with its answer. A decision needs a note; Approve uses a standard one when you write none,
 // so a good question clears in one click. Sending back and retiring always need your own words.
-export default async function staffReview({ query }) {
+export default async function staffReview({ query, navigate }) {
   const skillId = query.get('skillId') || '';
   const root = h('div', { class: 'stack' });
   const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Review'), staffNav('/staff/review'), root);
@@ -20,7 +20,7 @@ export default async function staffReview({ query }) {
 
   async function load() {
     root.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading the next question…'));
-    const res = await api(`/api/v1/staff/review/next${skillId ? `?skillId=${encodeURIComponent(skillId)}` : ''}`);
+    const res = await staffApi(navigate, `/api/v1/staff/review/next${skillId ? `?skillId=${encodeURIComponent(skillId)}` : ''}`);
     if (res.status === 0) return root.replaceChildren(h('p', { class: 'err', role: 'alert' }, 'No connection. Check your signal, then try again.'), h('button', { class: 'btn', type: 'button', onclick: load }, 'Try again'));
     if (!res.ok) return root.replaceChildren(h('p', { class: 'err', role: 'alert' }, res.data?.error?.message || 'Could not load the next question.'));
     const { item, remaining } = res.data;
@@ -41,7 +41,7 @@ export default async function staffReview({ query }) {
       if (decision !== 'approve' && text.length < 3) { err.textContent = decision === 'retire' ? 'Say why it is being retired.' : 'Say what needs to change. The author will see this.'; note.focus(); return; }
       buttons.forEach((b) => { b.disabled = true; });
       err.textContent = '';
-      const res = await api(`/api/v1/staff/review/${encodeURIComponent(item.id)}`, { method: 'POST', body: { decision, ...(decision === 'approve' ? { bank: bank.value } : {}), note: text || DEFAULT_APPROVE } });
+      const res = await staffApi(navigate, `/api/v1/staff/review/${encodeURIComponent(item.id)}`, { method: 'POST', body: { decision, ...(decision === 'approve' ? { bank: bank.value } : {}), note: text || DEFAULT_APPROVE } });
       if (res.ok) {
         toast(decision === 'approve' ? 'Approved. It is live.' : decision === 'retire' ? 'Retired.' : 'Sent back to the author.');
         return load();

@@ -146,7 +146,7 @@ math { margin: 14px 0 18px; font-size: 1.5rem; }
 .err { min-height: 1.5em; margin-top: 10px; color: var(--bad); font-size: 0.875rem; }
 .sheet form .btn { width: 100%; margin-top: 16px; }
 .links { align-items: center; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.link { min-height: var(--tap); padding: 0 8px; border: 0; background: none; color: var(--ink); font: 500 0.875rem var(--font-ui); text-decoration: underline; cursor: pointer; }
+.link { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 8px; border: 0; background: none; color: var(--ink); font: 500 0.875rem var(--font-ui); text-decoration: underline; cursor: pointer; }
 .link[disabled] { color: var(--text-2); text-decoration: none; cursor: default; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
 .account p { margin-top: 8px; }
@@ -288,10 +288,10 @@ body[data-paper="cream"] .sheet { background-image: url(/img/grain.png); backgro
 
 /* Student screens */
 .band .chip.on { background: var(--sun); color: var(--on-sun); border-color: var(--sun); }
-.big-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-top: 10px; min-height: 72px; border: 1px solid var(--paper-line); border-radius: var(--r-ctl); background: rgba(255, 255, 255, 0.55); text-decoration: none; color: inherit; }
+.big-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 14px 16px; margin-top: 10px; min-height: 72px; border: 1px solid var(--paper-line); border-radius: var(--r-ctl); background: rgba(255, 255, 255, 0.55); text-decoration: none; color: inherit; }
 a.big-row::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: auto; border: solid var(--ink-soft); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 a.big-row:hover { border-color: var(--ink); }
-.big-row .grow { flex: 1; min-width: 0; }
+.big-row .grow { flex: 1 1 170px; min-width: 0; } /* on the narrowest phones the status moves below, not beside */
 .big-row b { display: block; font: 600 1.1875rem var(--font-paper); }
 .big-row span.sub-line { display: block; color: var(--text-3); font-size: 0.9375rem; }
 .tag.best { color: var(--on-sun); background: var(--sun); padding: 4px 10px; border-radius: var(--r-pill); }
@@ -342,7 +342,7 @@ a.big-row:hover { border-color: var(--ink); }
 /* Charts: plain SVG with the numbers beside them */
 .figure { margin: 22px 0 0; padding: 16px; border: 1px solid var(--paper-line); border-radius: 20px; background: rgba(255, 255, 255, 0.6); }
 .figure h2 { margin: 0 0 8px; font-size: 1.125rem; }
-.figure svg { display: block; width: 100%; height: auto; max-height: 320px; }
+.figure svg { display: block; width: 100%; max-width: 420px; height: auto; max-height: 320px; } /* labels stay text-sized on wide screens */
 .figure figcaption { margin-top: 8px; color: var(--text-3); font-size: 0.8125rem; }
 .figure ul { margin: 8px 0 0; padding: 0; list-style: none; font-size: 0.875rem; }
 .figure li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--paper-line); }

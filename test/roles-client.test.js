@@ -28,3 +28,9 @@ test('the wrong kind of account is sent to its own home', () => {
   assert.equal(g('/', ['guest', 'candidate'], 'admin'), '/staff/home');
   assert.equal(g('/hire', ['recruiter'], 'reviewer'), '/staff/home');
 });
+
+test('a "next" address can only name a path on this site, however it is spelled', async () => {
+  const { samePath } = await import('../web/js/shared/roles.js');
+  for (const ok of ['/', '/passport/share?badge=1', '/exam/result/abc#top']) assert.equal(samePath(ok), ok);
+  for (const no of ['https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example', '/\n//evil.example', '/.//evil.example', 'evil', '', null, undefined]) assert.equal(samePath(no), '/', JSON.stringify(no));
+});

@@ -13,6 +13,19 @@ export const landingFor = (user) => {
 
 export const signinFor = (pathname) => (pathname.startsWith('/hire') ? '/hire/signin' : pathname.startsWith('/staff') ? '/staff' : '/signin');
 
+// Only a path on this site, for a "next" address from a link. Browsers read a backslash as a slash and drop tabs and
+// newlines, so it is resolved the way the browser will resolve it before it is trusted.
+export function samePath(next, fallback = '/') {
+  if (typeof next !== 'string' || !next.startsWith('/')) return fallback;
+  try {
+    const url = new URL(next, 'https://same.invalid');
+    const path = url.pathname + url.search + url.hash;
+    return url.origin === 'https://same.invalid' && !path.startsWith('//') ? path : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 // Returns a path to send the person to, or null to let them in.
 export function guardTarget(url, roles, user) {
   if (roles.includes(user ? user.role : 'guest')) return null;

@@ -25,12 +25,14 @@ export default async function profile() {
   const status = h('p', { class: 'muted', role: 'status' }, '');
 
   let timer = null;
+  const send = async () => {
+    timer = null;
+    const where = (await saveProfile({ name: name.value.trim(), institution: school.value.trim(), level: level.value })).where;
+    status.textContent = where === 'account' ? 'Saved to your account.' : 'Saved on this device.';
+  };
   const save = () => {
     clearTimeout(timer);
-    timer = setTimeout(async () => {
-      const where = (await saveProfile({ name: name.value.trim(), institution: school.value.trim(), level: level.value })).where;
-      status.textContent = where === 'account' ? 'Saved to your account.' : 'Saved on this device.';
-    }, 500);
+    timer = setTimeout(send, 500);
   };
   for (const el of [name, school]) el.addEventListener('input', save);
   level.addEventListener('change', save);
@@ -44,5 +46,6 @@ export default async function profile() {
       h('label', { class: 'field', for: 'school' }, h('span', null, 'School'), school),
       h('label', { class: 'field', for: 'level' }, h('span', null, 'Level'), level),
       status));
-  return { el, title: 'Profile', destroy: () => clearTimeout(timer) };
+  // Leaving within half a second of typing still saves it.
+  return { el, title: 'Profile', destroy: () => { if (timer) { clearTimeout(timer); send(); } } };
 }

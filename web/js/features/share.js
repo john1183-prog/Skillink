@@ -22,7 +22,8 @@ const views = (id, cls) => [
 
 async function copy(text, input) {
   try { await navigator.clipboard.writeText(text); return toast('Link copied'); } catch { /* an older browser: select it instead */ }
-  input.focus(); input.select();
+  const box = typeof input === 'function' ? input() : input;
+  box.focus(); box.select();
   let ok = false;
   try { ok = document.execCommand('copy'); } catch { /* nothing more to try */ }
   toast(ok ? 'Link copied' : 'Press and hold the link to copy it');
@@ -50,6 +51,12 @@ export default function share({ query }) {
           h('button', { class: 'btn ghost', type: 'button', onclick: () => copy(url, input) }, 'Copy link'),
           views(link.id, 'btn ghost'))),
       h('p', { class: 'muted' }, 'Anyone who has this link can see the badges you chose until it ends. You can take it back below, any time.'));
+  }
+
+  // A link made earlier can be sent again, not only a new one. The box appears only if the phone cannot copy by itself.
+  function copyOld(id, row) {
+    const url = absoluteUrl('/p/' + id, location.origin);
+    copy(url, () => row.querySelector('input') || row.appendChild(h('input', { value: url, readonly: true, 'aria-label': 'Your link' })));
   }
 
   async function revoke(l, btn) {
@@ -93,7 +100,9 @@ export default function share({ query }) {
     const past = links.filter((l) => l.status !== 'active');
     const row = (l) => h('div', { class: 'link-row' },
       h('div', { class: 'grow' }, h('b', null, `${l.badgeIds.length} ${l.badgeIds.length === 1 ? 'badge' : 'badges'}`), h('span', { class: 'sub-line' }, linkLine(l, Date.now()))),
-      l.status === 'active' ? h('div', { class: 'row-actions' }, views(l.id, 'btn small ghost'),
+      l.status === 'active' ? h('div', { class: 'row-actions' },
+        h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Copy link from your list', onclick: (e) => copyOld(l.id, e.currentTarget.closest('.link-row')) }, 'Copy link'),
+        views(l.id, 'btn small ghost'),
         h('button', { class: 'btn small ghost', type: 'button', 'aria-label': 'Revoke this link', onclick: (e) => revoke(l, e.currentTarget) }, 'Revoke')) : null);
     parts.push(h('h2', { class: 'sub' }, 'Your links'),
       open.length ? open.map(row) : h('p', { class: 'muted' }, 'No link is open right now.'),

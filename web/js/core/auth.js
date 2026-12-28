@@ -1,4 +1,4 @@
-import { api } from './api.js';
+import { LOGOUT, OWED, api } from './api.js';
 import { clear, del, kvGet, kvSet } from './db.js';
 import { flush } from './sync.js';
 import { wipeLocal } from './progress.js';
@@ -146,10 +146,13 @@ async function sendOpenExam() {
 export async function signOut() {
   await sendOpenExam();
   await flush();
-  await api('/api/v1/auth/logout', { method: 'POST' });
+  // Owed until the server has heard it, even if the app is closed halfway (api.js finishes it).
+  try { await kvSet(OWED, true); } catch { /* no storage: nothing outlives this page anyway */ }
+  const res = await api(LOGOUT, { method: 'POST' });
+  if (res.status !== 0 && res.status < 500) try { await del('kv', OWED); } catch { /* ignore */ }
   await forget();
   await wipeLocal();
-  for (const key of ['profile', 'lastEmail']) {
+  for (const key of ['profile', 'lastEmail', 'passwordPromptDismissed']) {
     try {
       await del('kv', key);
     } catch {

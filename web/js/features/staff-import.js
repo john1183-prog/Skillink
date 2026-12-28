@@ -3,12 +3,13 @@ import { api } from '../core/api.js';
 import { band } from '../ui/band.js';
 import { staffNav } from '../ui/staff-nav.js';
 import { toast } from '../ui/toast.js';
+import { sessionEnded } from '../ui/staff-kit.js';
 
 const HEADER = 'id,skill,kind,bank,difficulty,stem,code,a,b,c,d,e,f,answer,params,formula,wrong,unit,decimals,explanation,source,ai';
 
 // Paste a sheet, check it, fix what it points at, import. Nothing is saved until every row is good, so the way
 // forward after an error is always: fix the row and paste the whole sheet again.
-export default async function staffImport() {
+export default async function staffImport({ navigate }) {
   const sheetBox = h('textarea', { id: 'sheet', rows: '10', spellcheck: 'false', autocomplete: 'off', placeholder: 'Paste the header row and your questions here (from a spreadsheet or a CSV file).' });
   const out = h('div', { 'aria-live': 'polite' });
   const file = h('input', { type: 'file', id: 'file', accept: '.csv,text/csv,text/plain' });
@@ -17,6 +18,7 @@ export default async function staffImport() {
 
   file.addEventListener('change', async () => {
     const f = file.files && file.files[0];
+    file.value = ''; // so choosing the same file again, after fixing it, is noticed
     if (!f) return;
     if (f.size > 1_000_000) { show(h('p', { class: 'err', role: 'alert' }, 'That file is over 1 MB. Split it into smaller sheets.')); return; }
     sheetBox.value = await f.text();
@@ -34,6 +36,7 @@ export default async function staffImport() {
     show(h('p', { class: 'muted', role: 'status' }, dry ? 'Checking…' : 'Importing…'));
     const res = await fetch(`/api/v1/staff/import${dry ? '?dry=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: text, credentials: 'same-origin' }).then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }), () => ({ ok: false, status: 0, data: null }));
     checkBtn.disabled = false;
+    if (res.status === 401) return sessionEnded(navigate);
     if (res.status === 0) return show(h('p', { class: 'err', role: 'alert' }, 'No connection. Your sheet is still here. Try again.'));
     if (res.status === 422) return show(errors(res.data.error));
     if (!res.ok) return show(h('p', { class: 'err', role: 'alert' }, res.data?.error?.message || 'That did not work. Try again.'));

@@ -1,15 +1,15 @@
 import { h } from '../core/dom.js';
-import { api } from '../core/api.js';
+import { staffApi } from '../ui/staff-kit.js';
 import { band } from '../ui/band.js';
 import { staffNav } from '../ui/staff-nav.js';
 
 const STATUS = { ok: ['Enough', 'good'], floor: ['At the minimum', 'warn'], short: ['Not enough', 'bad'] };
 
 // Questions per skill against the 4-times rule: the exam bank is at least 4 times the length of one exam, never below 3.
-export default async function staffReport() {
+export default async function staffReport({ navigate }) {
   const box = h('div', null, h('p', { class: 'muted', role: 'status' }, 'Loading…'));
   const sheet = h('section', { class: 'sheet staff' }, h('h1', null, 'Bank report'), staffNav('/staff/report'), box);
-  const res = await api('/api/v1/staff/content/report');
+  const res = await staffApi(navigate, '/api/v1/staff/content/report');
   if (!res.ok) box.replaceChildren(h('p', { class: 'err', role: 'alert' }, res.status === 0 ? 'No connection. Try again later.' : res.data?.error?.message || 'Could not load the report.'));
   else {
     const r = res.data;

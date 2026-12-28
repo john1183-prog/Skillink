@@ -5,7 +5,8 @@ import { staffNav } from '../ui/staff-nav.js';
 import { toast } from '../ui/toast.js';
 import { err, say, staffApi } from '../ui/staff-kit.js';
 
-const day = (t) => new Date(t).toISOString().slice(0, 10);
+const day = (t) => new Date(t).toISOString().slice(0, 10); // for date inputs
+const shown = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 // Opportunities, entered by hand: title, company, where to apply (https only), the skills it asks for, and the last day it shows.
 export default async function staffJobs({ navigate }) {
@@ -83,8 +84,11 @@ export default async function staffJobs({ navigate }) {
       };
       lastDay.addEventListener('click', () => showForm('date'));
       details.addEventListener('click', () => showForm('details'));
-      end.addEventListener('click', async () => { setSaving(true); const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { setSaving(false); toast(say(x)); } });
-      card.append(h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${day(j.expiresAt)}.` : `Ended ${day(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), ...(j.live ? [actions] : []), formSlot);
+      let sure = false; // it cannot be undone
+      end.addEventListener('click', async () => {
+        if (!sure) { sure = true; end.textContent = 'Tap again to end it'; return; }
+        setSaving(true); const x = await staffApi(navigate, `/api/v1/staff/jobs/${j.id}/expire`, { method: 'POST' }); if (x.ok) { toast('Listing ended.'); load(); } else { setSaving(false); toast(say(x)); } });
+      card.append(h('p', null, h('strong', null, j.title), ` · ${j.company}`), h('p', { class: 'muted' }, j.live ? `Shows until ${shown(j.expiresAt)}.` : `Ended ${shown(j.expiresAt)}.`, ` Skills: ${j.requiredSkillIds.join(', ')}.`), h('p', { class: 'muted' }, j.applyUrl), ...(j.live ? [actions] : []), formSlot);
       return card;
     }) : [h('p', { class: 'muted' }, 'No listings yet.')]));
   }

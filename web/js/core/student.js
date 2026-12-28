@@ -19,7 +19,7 @@ export async function loadStudent(now = Date.now()) {
     const open = (await sessionsInProgress()).find((id) => rm.skills.some((s) => s.id === id) || rm.preferred.some((s) => s.id === id));
     step = nextStep({ exam, practice: open ? { skillId: open } : null, expiring: rm.renew[0] ?? null, next: rm.next });
   }
-  return { catalog, source, career, logs, rm, step };
+  return { catalog, source, career, logs, badges, rm, step };
 }
 
 export const skillById = (catalog, id) => catalog.skills.find((s) => s.id === id) ?? null;

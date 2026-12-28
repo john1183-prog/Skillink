@@ -3,6 +3,7 @@ import { store } from './core/state.js';
 import { initEffects } from './core/effects.js';
 import { initPwa, applyUpdate } from './core/pwa.js';
 import { loadUser, userReady } from './core/auth.js';
+import { endOwedSignOut } from './core/api.js';
 import { STAFF_ROLES, STUDENT_ROLES, guardTarget, landingFor } from './shared/roles.js';
 import { flush } from './core/sync.js';
 import { sendWaiting, watchErrors } from './core/count.js';
@@ -58,17 +59,19 @@ route('/password', () => import('./features/password.js'));
 route('*', () => import('./features/notfound.js'));
 
 // Who may open a screen. A guest is sent to the right sign-in with a way back; the wrong kind of account goes home.
-// Staff are never remembered on the device, so a staff screen waits for the server's answer about who is signed in.
+// The session cookie can outlive what this device remembers (Safari clears storage after a week, and staff are never
+// remembered), so nobody is turned away as a guest before the server has said who they are.
 const loaded = loadUser();
 // A staff session is not remembered on the device, so a full page load of any other screen starts as a guest.
 // When the server says who is signed in, staff are moved to their desk.
 loaded.then(() => {
   const user = store.get().user;
-  if (user && STAFF_ROLES.includes(user.role) && !location.pathname.startsWith('/staff')) navigate(landingFor(user), { replace: true });
+  if (!user) return;
+  if (STAFF_ROLES.includes(user.role) ? !location.pathname.startsWith('/staff') : user.role === 'recruiter' && location.pathname === '/') navigate(landingFor(user), { replace: true });
 });
 setGuard(async (url, roles) => {
   await userReady;
-  if (url.pathname.startsWith('/staff') && !store.get().user) await loaded;
+  if (!store.get().user && guardTarget(url, roles, null)) await loaded;
   return guardTarget(url, roles, store.get().user);
 });
 
@@ -77,6 +80,7 @@ initEffects();
 initPwa();
 
 window.addEventListener('online', () => {
+  endOwedSignOut();
   sendWaiting();
   store.set({ online: true });
   flush();

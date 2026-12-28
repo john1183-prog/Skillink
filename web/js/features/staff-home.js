@@ -23,8 +23,7 @@ export default async function staffHome({ navigate }) {
     h('h1', null, 'Staff desk'),
     h('p', { class: 'muted' }, `Signed in as ${user ? user.email : 'staff'}, ${label}. A staff session ends after 12 hours, or 30 minutes without use.`),
     staffNav('/staff/home'),
-    reviewLink,
-    queueLink,
+    h('div', { class: 'stack' }, reviewLink, queueLink),
     h('div', { class: 'actions' }, out));
   api('/api/v1/staff/review/next').then((res) => {
     if (res.ok) reviewLink.textContent = res.data.remaining ? `Review the next question (${res.data.remaining} waiting)` : 'Review (nothing waiting for you)';

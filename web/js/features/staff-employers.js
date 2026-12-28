@@ -24,10 +24,13 @@ export default async function staffEmployers({ navigate }) {
         done: () => { toast('Decision saved.'); setTimeout(() => load(), 900); },
       }));
   };
+  let latest = 0; // only the newest tab's answer may paint
   async function load() {
+    const mine = ++latest;
     filter.replaceChildren(...STATES.map(([k, label]) => h('button', { class: `btn ghost${k === state ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(k === state), onclick: () => { state = k; load(); } }, label)));
     list.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading…'));
     const r = await staffApi(navigate, `/api/v1/staff/employers?state=${state}`);
+    if (mine !== latest) return;
     if (!r.ok) return list.replaceChildren(err(r.status === 403 ? 'Only an administrator can check employers.' : say(r)));
     list.replaceChildren(...(r.data.items.length ? r.data.items.map((e) => card(e, Date.now())) : [h('p', { class: 'good-line' }, 'Nothing here.')]));
     if (r.data.next) list.append(h('p', { class: 'muted' }, 'More employers are waiting. Decide these and this list will fill again.'));

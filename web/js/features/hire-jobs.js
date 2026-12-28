@@ -6,7 +6,8 @@ import { loading, stateBox } from '../ui/kit.js';
 import { toast } from '../ui/toast.js';
 
 // An approved employer's own listings (E133): post, change and end. The company name comes from the account.
-const day = (t) => new Date(t).toISOString().slice(0, 10);
+const day = (t) => new Date(t).toISOString().slice(0, 10); // for date inputs
+const shown = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const say = (r) => r.status === 0 ? 'You seem to be offline. Connect and try again.' : r.data?.error?.message || 'That did not work. Try again.';
 const BASE = '/api/v1/employer/jobs';
 
@@ -65,7 +66,7 @@ export default async function hireJobs({ navigate }) {
     if (job.live) idle();
     const names = job.requiredSkillIds.map((id) => skills.find((s) => s.id === id)?.name ?? id).join(', ');
     return h('article', { class: 'invite' }, h('h3', { class: 'sub' }, job.title),
-      h('p', { class: 'muted' }, `${job.live ? 'Shows until' : 'Ended'} ${day(job.expiresAt)}. Skills: ${names}.`),
+      h('p', { class: 'muted' }, `${job.live ? 'Shows until' : 'Ended'} ${shown(job.expiresAt)}. Skills: ${names}.`),
       h('p', { class: 'muted' }, job.applyUrl), job.live ? actions : null, slot);
   }
 

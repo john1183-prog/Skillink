@@ -5,10 +5,13 @@ import { toast } from './toast.js';
 
 // Shared by the staff screens (chat 10). A staff session ends after 12 hours or 30 idle minutes, so a 401 on any call means
 // "sign in again", and the screen says so instead of showing an empty list.
+// Forget the person first: the door sends anyone it believes is signed in straight back to the desk.
+export function sessionEnded(navigate) {
+  store.set({ user: null }); toast('Your staff session ended. Sign in again.'); navigate('/staff', { replace: true });
+}
 export async function staffApi(navigate, path, opts) {
   const r = await api(path, opts);
-  // Forget the person first: the door sends anyone it believes is signed in straight back to the desk.
-  if (r.status === 401) { store.set({ user: null }); toast('Your staff session ended. Sign in again.'); navigate('/staff', { replace: true }); }
+  if (r.status === 401) sessionEnded(navigate);
   return r;
 }
 export const say = (r, fallback = 'Something went wrong. Try again.') => (r.status === 0 ? 'No connection. Try again.' : (r.data && r.data.error && r.data.error.message) || fallback);
@@ -35,5 +38,5 @@ export function decisionForm({ id, choices, labels, needReason = () => true, hin
     msg.textContent = r.text || '';
     if (r.ok) done(r); else sync();
   });
-  return h('div', { class: 'decide' }, h('div', { class: 'picks', role: 'radiogroup' }, radios), h('label', { class: 'field' }, hint || 'Reason', text), h('div', { class: 'actions' }, go), msg);
+  return h('div', { class: 'decide' }, h('div', { class: 'picks', role: 'radiogroup', 'aria-label': 'Decision' }, radios), h('label', { class: 'field' }, hint || 'Reason', text), h('div', { class: 'actions' }, go), msg);
 }
