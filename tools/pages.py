@@ -6,7 +6,7 @@ Firefox and WebKit run only the eight-width renders with the four checks (CI). W
 Needs opencv-python-headless to decode the QR code; without it that one check is skipped and says so."""
 import ast, gzip, io, json, os, re, shutil, sqlite3, statistics, subprocess, sys, time, urllib.error, urllib.request
 from html.parser import HTMLParser
-import a11y
+import a11y, appserver
 from playwright.sync_api import sync_playwright
 from PIL import Image
 try:
@@ -20,15 +20,12 @@ WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)
 env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'PUBLIC_URL': BASE, 'IP_PAGES_PER_MIN': '5000', 'SHOW_LEGAL_DRAFTS': '1'}  # this tool renders hundreds of pages from one address; rate limits have their own tests
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
     if not ok: failures.append(name)
     if not ok and os.environ.get('GITHUB_ACTIONS'): print(('::error title=' + __file__.split('/')[-1] + ' check failed::' + name + ((' [' + str(detail)[:300] + ']') if detail else '')).replace('\n', ' ')[:900])
-for _ in range(40):
-    try: urllib.request.urlopen(BASE + '/version.json', timeout=1).read(); break
-    except Exception: time.sleep(0.25)
+server = appserver.start(env, BASE)
 
 # The checks the learning surface uses are read from tools/learning.py, so there is one copy; the clip check names this page's own parts.
 src = open('tools/learning.py').read()

@@ -4,7 +4,7 @@ visibility with Seen by and blocks, the passport read offline, the sign-out wipe
 Usage: python3 tools/share.py   Writes contact sheets to /tmp/share. Exits 1 if any check fails.
 (The public pages and the link preview are checked by tools/pages.py; here the link, the message, and the Print and QR buttons are.)"""
 import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.parse, urllib.request
-import a11y
+import a11y, appserver
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -13,8 +13,7 @@ WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)  # a stamped build, so the service worker works as it does for real
 env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'PUBLIC_URL': f'http://127.0.0.1:{PORT}'}
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
@@ -108,7 +107,7 @@ try:
         check('nothing about the person is in the link or the message', 'ann' not in text.replace('Skillink', '').lower().replace('learn', '') and 'example.com' not in text, text)
         row = db('SELECT id, badge_ids, expires_at - created_at FROM share_links')[0]
         check('the link covers the one badge and lasts 30 days', row[0] == url.rsplit('/', 1)[1] and json.loads(row[1]) == [bid1] and row[2] == 30 * 86_400_000, str(row))
-        page.get_by_role('button', name='Copy link').click(); page.wait_for_selector('text=Link copied')
+        page.get_by_role('button', name='Copy link', exact=True).click(); page.wait_for_selector('text=Link copied')
         lid = url.rsplit('/', 1)[1]
         box = page.locator('.linkbox'); pr = box.get_by_role('link', name='Print view of this link, opens in a new tab'); qrb = box.get_by_role('link', name='QR code for this link, opens in a new tab')
         check('the new link has Print and QR code beside WhatsApp and Copy, for the same link', pr.count() == 1 and qrb.count() == 1 and pr.get_attribute('href') == f'/p/{lid}?print' and qrb.get_attribute('href') == f'/p/{lid}?qr' and pr.get_attribute('target') == '_blank' and 'noopener' in pr.get_attribute('rel'))
@@ -118,7 +117,12 @@ try:
         with ctx.expect_page() as pop: qrb.click()
         pop.value.wait_for_load_state(); pop.value.wait_for_selector('svg.qr')
         check('QR code opens the QR view of that link in a new tab', pop.value.url == f'{BASE}/p/{lid}?qr' and pop.value.locator('.view-qr svg.qr').count() == 1, pop.value.url); pop.value.close()
-        check('an open link in the list has Print, QR code and Revoke', page.locator('.link-row .row-actions').count() == 1 and page.locator('.link-row .row-actions a').count() == 2 and page.locator('.link-row .row-actions button').count() == 1)
+        check('an open link in the list has Copy link, Print, QR code and Revoke', page.locator('.link-row .row-actions').count() == 1 and page.locator('.link-row .row-actions a').count() == 2 and page.locator('.link-row .row-actions button').count() == 2)
+        page.evaluate("() => navigator.clipboard.writeText('')")
+        page.locator('.link-row .row-actions').get_by_role('button', name='Copy link from your list').click(); page.wait_for_timeout(400)
+        check('an earlier link can be copied again', page.evaluate('() => navigator.clipboard.readText()') == url, page.evaluate('() => navigator.clipboard.readText()'))
+        sp = ctx.new_page(); sp.goto(BASE + '/skills/python-basics'); sp.wait_for_selector('.sheet h1'); sp.wait_for_timeout(600)
+        check('a verified skill says so on its own page too', 'Verified' in sp.inner_text('.sheet .meta'), sp.inner_text('.sheet .meta')); sp.close()
         check('the print view and the QR view are opens by a person, so each is counted once', db('SELECT COUNT(*) FROM link_opens')[0][0] == 2, str(db('SELECT COUNT(*) FROM link_opens')))
         check('Copy link puts the link on the clipboard', page.evaluate('() => navigator.clipboard.readText()') == url)
         check('the new link is listed as not opened yet', page.locator('.link-row', has_text='not opened yet').count() == 1)

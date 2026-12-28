@@ -4,7 +4,7 @@ question, saved-on-phone speed, offline then reload then reconnect, the grace co
 taps, contest, no blocking of copy and paste, no key on the phone, sign-out wipe, keyboard only, slow CPU on slow 4G.
 Usage: python3 tools/exam.py   Writes contact sheets to /tmp/exam. Exits 1 if any check fails."""
 import ast, json, os, re, shutil, sqlite3, subprocess, sys, time, urllib.request
-import a11y
+import a11y, appserver
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -12,10 +12,9 @@ PORT = 18126; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/exam'; DATA = '/tmp
 WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 subprocess.run(['node', 'scripts/stamp.js'], check=True, stdout=subprocess.DEVNULL)  # a stamped build, so the service worker works as it does for real
-env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
+env = {**os.environ, 'ROOT': 'dist', 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1', 'IP_REQUESTS_PER_HOUR': '1000'}
 subprocess.run(['node', '--no-warnings', 'tools/seed-exam.mjs'], env=env, check=True, stdout=subprocess.DEVNULL)
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
@@ -161,6 +160,13 @@ with sync_playwright() as p:
     # -- screens at every width
     def setup_gate(pg): sign_in(pg, f'g{int(time.time()*1000)}@example.com'); pg.goto(BASE + '/exam/python-basics'); pg.wait_for_selector('text=Start the exam')
     sheet(browser, 'gate', setup_gate)
+    # A start that fails says so and lets the person try again; the chosen extra time stays marked.
+    ec = browser.new_context(viewport={'width': 390, 'height': 800}); e = ec.new_page(); setup_gate(e)
+    e.get_by_text('Need more time?').click(); e.get_by_role('button', name='+25%').click(); e.wait_for_selector('text=Extra time is on')
+    check('the chosen extra time stays pressed', e.locator('.xt button[aria-pressed="true"]').all_inner_texts() == ['+25%'], str(e.locator('.xt button[aria-pressed="true"]').all_inner_texts()))
+    e.route(re.compile('/api/v1/attempts$'), lambda r: r.fulfill(status=500, content_type='application/json', body='{"error":{"code":"server_error"}}'))
+    start = e.get_by_role('button', name='Start the exam'); start.click(); e.wait_for_timeout(800)
+    check('a failed start says so and can be tried again', 'could not start' in e.inner_text('.sheet') and start.is_enabled(), e.inner_text('.sheet')[-200:]); ec.close()
     def setup_q(pg): sign_in(pg, f'q{int(time.time()*1000)}@example.com'); pg.goto(BASE + '/exam/python-basics'); pg.get_by_role('button', name='Start the exam').click(); pg.wait_for_selector('.q-card'); answer(pg, 1); pg.wait_for_timeout(300)
     sheet(browser, 'question', setup_q)
     def setup_review(pg): setup_q(pg); pg.get_by_role('button', name='Review and submit').click(); pg.wait_for_selector('text=Submit exam')
@@ -173,6 +179,12 @@ with sync_playwright() as p:
     sheet(browser, 'result-passed', stub({'state': 'final', 'passed': True, 'score': 82, 'topicsToReview': [], 'contestUntil': int(time.time() * 1000) + 14 * 86400000}))
     sheet(browser, 'result-notyet', stub({'state': 'final', 'passed': False, 'score': 55, 'topicsToReview': ['Calculations', 'Core concepts'], 'nextAttemptAt': int(time.time() * 1000) + 3 * 86400000, 'contestUntil': int(time.time() * 1000) + 14 * 86400000}))
     sheet(browser, 'result-held', stub({'state': 'held', 'topicsToReview': [], 'hold': {'state': 'open', 'replied': False}}))
+    # What a person decided is said the right way round.
+    for label, body, want in (('contest rejected', {'state': 'final', 'passed': False, 'score': 55, 'topicsToReview': [], 'contest': {'state': 'decided', 'outcome': 'upheld'}}, 'result stands'),
+                              ('contest accepted', {'state': 'final', 'passed': True, 'score': 55, 'topicsToReview': [], 'contest': {'state': 'decided', 'outcome': 'overturned'}}, 'changed the result'),
+                              ('hold upheld', {'state': 'final', 'passed': False, 'score': 90, 'topicsToReview': [], 'notCounted': True}, 'does not count')):
+        oc = browser.new_context(viewport={'width': 390, 'height': 800}); o = oc.new_page(); stub(body)(o); o.wait_for_timeout(300)
+        check(f'{label}: the screen says so', want in o.inner_text('.sheet'), o.inner_text('.sheet')[:200]); oc.close()
 
     # -- section 14 checks for chat 7: every control has a name, text at 200%, the network cut at question 7, tab hidden logged only
     ROLES = {'button', 'link', 'textbox', 'checkbox', 'radio', 'combobox', 'switch', 'tab', 'menuitem', 'spinbutton', 'slider', 'searchbox', 'option', 'DisclosureTriangle'}

@@ -21,7 +21,7 @@ Written 26 Dec 2026. Today the Vercel project serves the static files only (`ver
 | `TRUST_PROXY` | `1` only behind your own reverse proxy (rate limits then use `X-Forwarded-For`). |
 | `BACKUP_KEY` | For backups; without it no backup opens. See `docs/security/backups.md`. |
 
-Leave `DEV_INBOX` and `SHOW_LEGAL_DRAFTS` unset. The `IP_*` limits are optional.
+Leave `DEV_INBOX` and `SHOW_LEGAL_DRAFTS` unset. The `IP_*` limits and `WRITES_PER_USER_PER_10_MIN` are optional.
 
 ## First install
 1. `node scripts/make-signing-key.js`, then set the secrets above.

@@ -2,14 +2,14 @@
 so "not supported" is an acceptable answer; a wrong answer (accepting a tampered token) is not.
 Usage: python3 tools/webcrypto.py [chromium|firefox|webkit ...]   Prints one line per browser; exits 1 on a wrong answer."""
 import json, os, subprocess, sys, time
+import appserver
 from playwright.sync_api import sync_playwright
 
 PORT = 18124
 BASE = f'http://127.0.0.1:{PORT}'
 fixture = json.loads(subprocess.check_output(['node', 'tools/webcrypto-fixture.mjs']))
 env = {**os.environ, 'DATA_DIR': '/tmp/webcrypto-data', 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory'}
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 
 PAGE_JS = """async ({token, tampered, jwk}) => {
   const out = {secure: window.isSecureContext, subtle: !!(window.crypto && crypto.subtle)};

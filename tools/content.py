@@ -2,7 +2,7 @@
 (no sideways scroll, nothing clipped, text contrast 4.5 to 1, no motion) at the eight widths, with one contact sheet
 per screen in /tmp/content. Usage: python3 tools/content.py   Exits 1 if any check fails."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
-import a11y
+import a11y, appserver
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -10,12 +10,12 @@ PORT = 18124; BASE = f'http://127.0.0.1:{PORT}'; OUT = '/tmp/content'; DATA = '/
 WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 env = {**os.environ, 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))
     if not ok: failures.append(name)
+    if not ok and os.environ.get('GITHUB_ACTIONS'): print(('::error title=content.py check failed::' + name + (f' [{str(detail)[:300]}]' if detail else '')).replace('\n', ' ')[:900])
 def last_code(email):
     with urllib.request.urlopen(BASE + '/api/dev/inbox') as r: emails = json.load(r)['emails']
     return re.search(r'\d{6}', [m for m in emails if m['to'] == email][-1]['subject']).group(0)
@@ -48,6 +48,9 @@ def four(pg, label):
     bad = pg.evaluate(CONTRAST); check(f'{label}: text 4.5 to 1', not bad, str(bad[:3]))
     x = a11y.problems(pg); check(f'{label}: controls named, one main heading', not x, str(x[:4]))
     y = a11y.large_text(pg); check(f'{label}: readable at twice the text size', not y, str(y[:4]))
+    # A slow runner may still be finishing an entrance animation: give it two seconds, then nothing may move.
+    try: pg.wait_for_function('!document.getAnimations().some((a) => a.playState === "running")', timeout=2000)
+    except Exception: pass
     check(f'{label}: no motion', pg.evaluate('document.getAnimations().filter((a) => a.playState === "running").length === 0'))
 
 def row(stem, **o):
@@ -132,6 +135,10 @@ try:
         for n, (i, h) in enumerate(zip(ims, th)):
             sheet_img.paste(i.resize((tw, h)), (10 + (n % 4) * (tw + 10), 10 + (n // 4) * (max(th) + 10)))
         sheet_img.save(f'{OUT}/sheet-{name}.png')
+except Exception as err:
+    # Named in the run's annotations, so a failure can be read without downloading the log.
+    if os.environ.get('GITHUB_ACTIONS'): print(('::error title=content.py stopped::' + str(err)[:700]).replace('\n', ' '))
+    raise
 finally:
     server.terminate()
 sys.exit(1 if failures else 0)

@@ -2,6 +2,7 @@
 Usage: python3 tools/flows.py   (needs: pip install playwright; playwright install chromium)
 Screenshots go to /tmp/flows. Exits 1 if any flow fails."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
+import appserver
 from playwright.sync_api import sync_playwright
 
 PORT = 18123
@@ -11,8 +12,7 @@ os.makedirs(OUT, exist_ok=True)
 DATA = '/tmp/flows-data'
 shutil.rmtree(DATA, ignore_errors=True)
 env = {**os.environ, 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 failures = []
 
 def check(name, ok, detail=''):
@@ -94,7 +94,34 @@ try:
           r.onsuccess = () => { const db = r.result; const names = [...db.objectStoreNames]; if (!names.includes('kv')) return res('nostore');
             const g = db.transaction('kv').objectStore('kv').get('user'); g.onsuccess = () => res(g.result === undefined ? 'forgotten' : 'still there'); g.onerror = () => res('error'); }; })""")
         check('offline sign-out clears the remembered account', stored == 'forgotten', stored)
+        # The session itself ends as soon as the server can be reached: the next person is never signed in as the last.
+        pg.goto(BASE + '/'); pg.wait_for_selector('h1'); pg.wait_for_timeout(800)
+        who = pg.evaluate("() => fetch('/api/v1/me').then((r) => r.json())")
+        check('an offline sign-out is finished online: no session is left', who.get('user') is None, str(who)[:120])
         c.close()
+
+        # A recruiter whose device remembers nothing (storage cleared) but still has the cookie is not turned away.
+        c = ctx(); pg = c.new_page(); sign_in(pg, '/hire/signin', 'kept@example.com')
+        cookies = c.cookies(); c.close()
+        c = ctx(); c.add_cookies(cookies); pg = c.new_page()
+        pg.goto(BASE + '/hire/check'); pg.wait_for_selector('h1'); pg.wait_for_timeout(800)
+        check('a cookie without remembered storage still opens the recruiter screen', pg.url == BASE + '/hire/check', pg.url)
+        c.close()
+
+        # A guest at the exam gate is asked to sign in, and comes back to the same exam.
+        c = ctx(); pg = c.new_page()
+        pg.goto(BASE + '/exam/python-basics'); pg.wait_for_selector('.sheet h2, .sheet p'); pg.wait_for_timeout(800)
+        link = pg.get_by_role('link', name='Sign in').last
+        check('a guest at the exam gate is asked to sign in', 'Sign in to take this exam' in pg.inner_text('.sheet') and link.get_attribute('href') == '/signin?next=/exam/python-basics', pg.inner_text('.sheet')[:160])
+        c.close()
+
+        # A "next" address from a link never leaves this site, however it is spelled.
+        for n, spelled in enumerate(('/%5Cevil.example', '/%09/evil.example', '/.//evil.example')):
+            c = ctx(); pg = c.new_page()
+            c.route('**/evil.example/**', lambda route: route.abort())
+            sign_in(pg, f'/signin?next={spelled}', f'next{n}@example.com')
+            check(f'next={spelled} stays on this site', pg.url.startswith(BASE + '/') and 'evil' not in pg.url, pg.url)
+            c.close()
 
         # 4. the wrong door still works, and the role decides where you land
         c = ctx(); pg = c.new_page()

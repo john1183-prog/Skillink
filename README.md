@@ -34,6 +34,7 @@ In development, sign-in codes are printed in the terminal that runs the server, 
 | `PUBLIC_URL` | The address people open, e.g. `https://skillink.example` (https, no path, at most 80 characters in production). Share links, the QR code and the link-preview tags are built from it, never from the request; without it the print view has no QR code and previews have no image. Optional |
 | `RESEND_API_KEY`, `MAIL_FROM` | Real email delivery, e.g. `Skillink <login@your-domain>` (required in production) |
 | `SECURE_COOKIES`, `TRUST_PROXY` | `1` behind HTTPS and a proxy; cookies are secure by default in production |
+| `WRITES_PER_USER_PER_10_MIN` | Changes one signed-in account may make in 10 minutes (default 600; saving exam answers and signing out are never counted) |
 | `IP_REQUESTS_PER_HOUR`, `IP_VERIFY_PER_10_MIN`, `IP_LOGIN_FAILURES_PER_15_MIN`, `IP_PAGES_PER_MIN`, `IP_BADGE_CHECKS_PER_MIN` | Per-IP limits (defaults are generous for shared networks); the last two are for the public pages and badge checks |
 
 ## Layout

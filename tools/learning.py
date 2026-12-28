@@ -4,7 +4,7 @@
 reload, local data wiped on sign-out, keyboard-only practice, slow CPU and slow 4G timing.
 Usage: python3 tools/learning.py   Exits 1 if any check fails."""
 import json, os, re, shutil, subprocess, sys, time, urllib.request
-import a11y
+import a11y, appserver
 from playwright.sync_api import sync_playwright
 from PIL import Image
 
@@ -13,8 +13,7 @@ WIDTHS = (320, 390, 768, 1024, 1280, 1440, 1920, 2560)
 shutil.rmtree(DATA, ignore_errors=True); shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT)
 env = {**os.environ, 'DATA_DIR': DATA, 'PORT': str(PORT), 'NODE_ENV': 'development', 'MAIL_DRIVER': 'memory', 'DEV_INBOX': '1'}
 subprocess.run(['node', '--no-warnings', 'tools/seed-live.mjs'], env=env, check=True, stdout=subprocess.DEVNULL)
-server = subprocess.Popen(['node', 'server/main.js'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(1.5)
+server = appserver.start(env, BASE)
 failures = []
 def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  [{detail}]' if detail and not ok else ''))

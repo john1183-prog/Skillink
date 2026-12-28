@@ -180,7 +180,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(900)
     check('a new last day is saved', time.strftime('%Y-%m-%d', time.gmtime(db("SELECT expires_at FROM jobs WHERE title = 'Data entry clerk'")[0][0] / 1000)) == day_at(30), db("SELECT expires_at FROM jobs WHERE title = 'Data entry clerk'"))
     pg.locator('.staff-item', has_text='Data entry clerk').get_by_role('button', name='End it now').click()
-    pg.wait_for_function('() => /Ended 20/.test(document.body.innerText)', timeout=6000)
+    check('ending a listing asks for a second tap', pg.locator('.staff-item', has_text='Data entry clerk').get_by_role('button', name='Tap again to end it').count() == 1)
+    pg.locator('.staff-item', has_text='Data entry clerk').get_by_role('button', name='Tap again to end it').click()
+    pg.wait_for_function('() => /Ended [A-Z0-9]/.test(document.body.innerText)', timeout=6000)
     check('ending a listing ends it', True)
     check('an ended listing offers neither edit button and shows no stray null', jc().get_by_role('button', name='Edit details').count() == 0 and jc().get_by_role('button', name='Change the last day').count() == 0 and 'null' not in jc().inner_text(), jc().inner_text())
 
