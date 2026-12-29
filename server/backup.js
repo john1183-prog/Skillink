@@ -1,7 +1,7 @@
 // Encrypted backups and restoring them (E137; docs/security/backups.md). AES-256-GCM, so a changed file does not open.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { logBadge } from './credentials/log.js';
 import { markCompromised } from './credentials/keys.js';
@@ -59,8 +59,11 @@ export function backup({ dbFile, outDir, key, now = Date.now }) {
 }
 
 // Everything withdrawn after the backup is withdrawn again. Entries already true in the backup change nothing.
-function replay(ctx, entries) {
+// `made` is when the backup was taken, read from its name. An entry clearly older than that is already in the copy, which
+// matters for the two that would undo something newer. With no readable name every entry is applied.
+function replay(ctx, entries, made) {
   const { db } = ctx;
+  const inBackup = (e) => e.at < made - 60_000;
   const run = (sql, ...args) => Number(db.prepare(sql).run(...args).changes);
   for (const e of entries) {
     if (e.kind === 'account') deleteUser(ctx, e.user);
@@ -70,13 +73,13 @@ function replay(ctx, entries) {
         run("UPDATE badges SET revoked_at = ?, revoke_reason = 'Withdrawn by Skillink.' WHERE seq = ?", e.at, b.seq);
         logBadge(ctx, { badgeSeq: b.seq, badgeId: e.badge, event: 'revoked', actorRole: 'system', reason: 'restore' });
       }
-    } else if (e.kind === 'school') run('UPDATE users SET school_email = NULL WHERE id = ?', e.user);
+    } else if (e.kind === 'school') { if (!inBackup(e)) run('UPDATE users SET school_email = NULL WHERE id = ?', e.user); }
     else if (e.kind === 'share') run('UPDATE share_links SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', e.at, e.share);
     else if (e.kind === 'visibility') run('UPDATE candidate_visibility SET discoverable = ?, shown_badge_ids = ? WHERE user_id = ?', e.discoverable ? 1 : 0, JSON.stringify(e.shown), e.user);
     else if (e.kind === 'block') run('INSERT OR IGNORE INTO employer_blocks (candidate_id, employer_id, at) SELECT u.id, m.id, ? FROM users u, employers m WHERE u.id = ? AND m.id = ?', e.at, e.user, e.employer);
     else if (e.kind === 'suspend') run("UPDATE employers SET state = 'suspended', reason = 'Suspended by Skillink.', updated_at = ? WHERE id = ? AND state = 'approved'", e.at, e.employer);
     // A password changed since the backup would come back with it, so it is cleared: they sign in by emailed code.
-    else if (e.kind === 'password') run('UPDATE users SET password_hash = NULL WHERE id = ?', e.user);
+    else if (e.kind === 'password') { if (!inBackup(e)) run('UPDATE users SET password_hash = NULL WHERE id = ?', e.user); }
     else if (e.kind === 'job') run('UPDATE jobs SET expires_at = MAX(listed_at + 1, ?) WHERE id = ? AND expires_at > ?', e.at, e.job, e.at);
     else if (e.kind === 'key') {
       if (db.prepare('SELECT 1 FROM signing_keys WHERE key_id = ? AND compromised_at IS NULL').get(e.key)) markCompromised(ctx, e.key);
@@ -98,7 +101,8 @@ export function restore({ backupFile, key, dataDir, entries, now = Date.now }) {
     try {
       const ctx = { db, now };
       sound(db);
-      replay(ctx, entries);
+      const made = Date.parse(basename(backupFile).replace(/^skillink-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3}Z)\.db\.enc$/, '$1T$2:$3:$4.$5'));
+      replay(ctx, entries, made);
       // Sessions and codes ended after the backup would come back, so all of them end.
       db.exec('DELETE FROM sessions; DELETE FROM login_codes; DELETE FROM staff_codes; DELETE FROM school_codes');
       // Badges made after the backup are lost with their records. Their numbers are never used again, and copies of them

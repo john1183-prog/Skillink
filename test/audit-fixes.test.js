@@ -58,6 +58,10 @@ test('a restore repeats a password change, an ended listing and a block made fro
     const admin = s.user('adm', 'admin');
     const job = await s.call('POST', '/api/v1/staff/jobs', { cookie: admin, body: { title: 'Clerk', company: 'Acme', applyUrl: 'https://acme.example/apply', requiredSkillIds: [SKILL], expiresAt: new Date(s.clock.t + 30 * DAY).toISOString().slice(0, 10) } });
     assert.equal(job.status, 201, job.text);
+    // A password changed before the backup is already in it, and must be left alone.
+    const bea = s.user('bea'); await setPassword(s, 'bea');
+    const pre = await s.call('POST', '/api/v1/me/password', { cookie: bea, body: { password: 'changed before the backup', currentPassword: PASSWORD } }); assert.equal(pre.status, 200, pre.text);
+    s.clock.t += 3_600_000;
     s.app.db.prepare('VACUUM INTO ?').run(join(dir, 'live.db'));
     const file = backup({ dbFile: join(dir, 'live.db'), outDir: join(dir, 'out'), key: parseKey(Buffer.alloc(32, 7).toString('base64')), now: () => s.clock.t });
 
@@ -65,8 +69,8 @@ test('a restore repeats a password change, an ended listing and a block made fro
     const changed = await s.call('POST', '/api/v1/me/password', { cookie, body: { password: 'a different long password', currentPassword: PASSWORD } });
     assert.equal(changed.status, 200, changed.text);
     assert.equal((await s.call('POST', '/api/v1/invites/inv/block', { cookie })).status, 200);
-    assert.equal((await s.call('POST', `/api/v1/staff/jobs/${job.json.job.id}/expire`, { cookie: admin })).status, 200);
-    assert.deepEqual(readLedger(list).map((e) => e.kind).sort(), ['block', 'job', 'password']);
+    assert.equal((await s.call('POST', `/api/v1/staff/jobs/${job.json.job.id}/expire`, { cookie: s.user('adm', 'admin') })).status, 200);
+    assert.deepEqual(readLedger(list).map((e) => e.kind).sort(), ['block', 'job', 'password', 'password']);
 
     const dataDir = join(dir, 'new');
     restore({ backupFile: file, key: parseKey(Buffer.alloc(32, 7).toString('base64')), dataDir, entries: readLedger(list), now: () => s.clock.t });
@@ -74,6 +78,7 @@ test('a restore repeats a password change, an ended listing and a block made fro
     try {
       const one = (sql) => db.prepare(sql).get();
       assert.equal(one("SELECT password_hash FROM users WHERE id = 'ann'").password_hash, null, 'the old password does not come back');
+      assert.ok(one("SELECT password_hash FROM users WHERE id = 'bea'").password_hash, 'a password the backup already holds is kept');
       assert.ok(one("SELECT 1 x FROM employer_blocks WHERE candidate_id = 'ann' AND employer_id = 'emp'"), 'the block holds');
       assert.ok(one('SELECT expires_at FROM jobs').expires_at <= s.clock.t, 'the ended listing stays ended');
     } finally { db.close(); }
